@@ -7,8 +7,9 @@ public enum BorrowStartChoice { Online, Ask, TryOffline }
 public static class DailyStartPolicy
 {
     public static BorrowStartChoice Choose(BorrowReminder? reminder, DateOnly today,
-        LicenseSourceKind sources, bool preferOffline)
+        LicenseSourceKind sources, bool preferOffline, bool retryOnline = false)
     {
+        if (retryOnline) return BorrowStartChoice.Online;
         if (!LicenseSourceEvidence.HasOnlyUniversityEvidence(sources) ||
             reminder?.Evaluate(today) is not (BorrowReminderState.Reported or BorrowReminderState.DueSoon))
             return BorrowStartChoice.Online;
