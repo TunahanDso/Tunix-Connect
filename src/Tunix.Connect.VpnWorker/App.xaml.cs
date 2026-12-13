@@ -15,6 +15,8 @@ public partial class App : Application
                 if (w.FindName("Secret") is not PasswordBox ||
                     w.FindName("Connect") is not Button connect || connect.IsEnabled ||
                     w.FindName("Disconnect") is not Button disconnect || disconnect.IsEnabled ||
+                    w.FindName("RememberSecret") is not CheckBox remember || remember.IsEnabled ||
+                    w.FindName("ForgetSecret") is not Button forget || forget.IsEnabled ||
                     WorkerPolicy.ReleaseEnabled)
                     throw new InvalidOperationException("Unsafe default worker state.");
                 w.Close();
