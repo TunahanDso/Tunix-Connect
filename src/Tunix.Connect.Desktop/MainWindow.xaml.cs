@@ -344,7 +344,8 @@ public partial class MainWindow : Window
                 {
                     token.ThrowIfCancellationRequested();
                     FlowStatus.Text = "VPN açılmadan SOLIDWORKS başlatılıyor. Lisansı SOLIDWORKS doğrular.";
-                    StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
+                    FlowStatus.Text = StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe")
+                        ? "SOLIDWORKS başlatma isteği gönderildi; lisans sonucu SOLIDWORKS’te." : "Başlatma tamamlanmadı.";
                     return;
                 }
             }
@@ -398,8 +399,8 @@ public partial class MainWindow : Window
                 return;
             }
             if (CadRunning()) { FlowStatus.Text = "SOLIDWORKS zaten açık."; return; }
-            FlowStatus.Text = "SOLIDWORKS başlatılıyor. Gerçek lisans alımını SOLIDWORKS doğrular.";
-            StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
+            FlowStatus.Text = StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe")
+                ? "SOLIDWORKS başlatma isteği gönderildi; lisans sonucu SOLIDWORKS’te." : "Başlatma tamamlanmadı.";
         }
         catch (OperationCanceledException) { FlowStatus.Text = "Hazırlık iptal edildi veya bağlantı zaman aşımına uğradı."; }
         catch (Exception) { FlowStatus.Text = "Hazırlık tamamlanamadı. Durum özetini ve gelişmiş ayarları kontrol et."; }
@@ -421,7 +422,7 @@ public partial class MainWindow : Window
     private async Task<bool> EnsureSmartNetworkAsync(CancellationToken token)
     {
         FlowStatus.Text = "YTÜ lisans ağı kontrol ediliyor…";
-        if ((await monitor.CheckAsync(token)).NetworkReady) return true;
+        if ((await monitor.CheckAsync(token)).NetworkReady) { FlowStatus.Text = "YTÜ lisans ağı erişilebilir; yeni VPN oturumu gerekmiyor."; return true; }
         if (AuthorizedVpn.IsChecked != true)
         {
             if (MessageBox.Show(this, "YTÜ alternatif VPN istemcisi kullanımına izin verdi mi? Yalnızca gerçekten izin varsa Evet'i seç.",
@@ -438,6 +439,8 @@ public partial class MainWindow : Window
             if (!File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")))
             { FlowStatus.Text = "Motor kurulumu tamamlanmadı."; return false; }
         }
+        token.ThrowIfCancellationRequested();
+        if (closed || suspended) return false;
         if (!vpn.Busy && !vpnPreparing && !ElevatedVpnSession.OtherEngineRunning())
         {
             FlowStatus.Text = "Windows onayı ve üniversite girişi bekleniyor…";
@@ -492,7 +495,7 @@ public partial class MainWindow : Window
         return dialog.ShowDialog() == true;
     }
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
-    private void BorrowTimerTick(object? sender, EventArgs e) => RenderBorrowReminder();
+    private void BorrowTimerTick(object? sender, EventArgs e) { RenderBorrowReminder(); RefreshLicenseSource(); }
     private void LoadBorrowReminder()
     {
         BorrowDate.DisplayDateStart = DateTime.Today;
@@ -768,6 +771,7 @@ public partial class MainWindow : Window
             var code = await vpn.RunAsync(true, () =>
             {
                 vpnPreparing = false;
+                EngineStatus.Text = "Motor ve kurulum yetkileri doğrulandı.";
                 VpnState.Text = "Motor penceresi açık. Girişini orada tamamla; ağ erişimi ayrıca ölçülür.";
                 SetVpnBusy(true);
                 Invalidate();
@@ -796,18 +800,18 @@ public partial class MainWindow : Window
         MessageBox.Show("SOLIDWORKS çalışmalarını kaydet. Açık OpenConnect penceresine geç ve Ctrl+C tuşlarına bas. Oturum kapanışı tamamlanana kadar pencereyi zorla kapatma.", "VPN bağlantısını kes", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void StartInstalled(string executable, string relativePath)
+    private bool StartInstalled(string executable, string relativePath)
     {
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), relativePath);
         if (!File.Exists(path))
         {
             var dialog = new OpenFileDialog { Filter = $"{executable}|{executable}", CheckFileExists = true, Multiselect = false, Title = "Kurulu resmi uygulamayı seç", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) };
-            if (dialog.ShowDialog(this) != true) return;
+            if (dialog.ShowDialog(this) != true) return false;
             path = dialog.FileName;
-            if (MessageBox.Show("Seçtiğin dosyanın resmi üreticiye ait kurulu uygulama olduğundan emin ol. Bu sürüm üretici imzasını doğrulamaz. Açmak istiyor musun?", "Uygulama seçimi", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show("Seçtiğin dosyanın resmi üreticiye ait kurulu uygulama olduğundan emin ol. Bu sürüm üretici imzasını doğrulamaz. Açmak istiyor musun?", "Uygulama seçimi", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return false;
         }
-        if (!string.Equals(Path.GetFileName(path), executable, StringComparison.OrdinalIgnoreCase)) return;
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! })?.Dispose(); }
-        catch (Exception) { MessageBox.Show("Uygulama başlatılamadı. Kurulumu kontrol et.", "Tunix Connect"); }
+        if (!string.Equals(Path.GetFileName(path), executable, StringComparison.OrdinalIgnoreCase)) return false;
+        try { using var launched = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! }); return launched is not null; }
+        catch (Exception) { MessageBox.Show("Uygulama başlatılamadı. Kurulumu kontrol et.", "Tunix Connect"); return false; }
     }
 }
