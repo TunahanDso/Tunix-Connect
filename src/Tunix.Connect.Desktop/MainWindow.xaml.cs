@@ -126,7 +126,7 @@ public partial class MainWindow : Window
             NetworkChange.NetworkAvailabilityChanged -= AvailabilityChanged;
             SystemEvents.PowerModeChanged -= PowerChanged;
         }
-        Application.Current.Shutdown();
+        if (started) Application.Current.Shutdown();
     }
     private void Post(Action action)
     {
@@ -181,6 +181,7 @@ public partial class MainWindow : Window
         ready = false;
         Launch.IsEnabled = false;
         var generation = policy.Generation;
+        bool measurementObserved = false;
         using var check = new CancellationTokenSource();
         activeCheck = check;
         try
@@ -188,6 +189,7 @@ public partial class MainWindow : Window
             var health = await monitor.CheckAsync(check.Token);
             // Warn immediately after the license measurements, even if gateway DNS is slow.
             if (closed || check.IsCancellationRequested || !policy.Observe(generation, health.NetworkReady)) return false;
+            measurementObserved = true;
             RenderHealth(health);
             PortResult? gateway = null;
             if (!health.NetworkReady) gateway = await gatewayProbe.CheckAsync(check.Token);
@@ -209,7 +211,11 @@ public partial class MainWindow : Window
         {
             if (closed || check.IsCancellationRequested || generation != policy.Generation) return false;
             // Unknown measurement is not proof of VPN or server failure.
-            // Do not carry forward a previous successful reading.
+            // Do not count twice if the license measurement already completed.
+            if (!measurementObserved) policy.ObserveUnknown(generation);
+            Warning.Text = policy.Current.SaveWarning ? "Ağ durumu doğrulanamıyor. SOLIDWORKS açıksa çalışmalarını mümkünse kaydet." : "";
+            if (preferences.NetworkNotifications && notices.ObserveNetwork(false, policy.Current.SaveWarning) == NetworkNotice.Outage)
+                tray?.Notify("Ağ durumu doğrulanamıyor", "SOLIDWORKS açıksa çalışmalarını mümkünse kaydet.", true);
             ready = false;
             Status.Text = "Ölçüm tamamlanamadı";
             Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "WarningBrush");
@@ -219,7 +225,7 @@ public partial class MainWindow : Window
             Vendor.Text = "İkinci lisans portu (25735): —";
             Gateway.Text = "VPN ağ geçidi: —";
             Checked.Text = "";
-            Recovery.Text = "10 saniye sonra yeniden denenecek.";
+            Recovery.Text = $"Sonraki kontrol: {policy.Current.NextCheck.TotalSeconds:F0} sn";
             pending = false;
             return false;
         }
@@ -229,8 +235,7 @@ public partial class MainWindow : Window
             if (!closed && !suspended)
             {
                 Launch.IsEnabled = ready && !pending;
-                Schedule(pending ? TimeSpan.FromSeconds(1) :
-                    Status.Text == "Ölçüm tamamlanamadı" ? TimeSpan.FromSeconds(10) : policy.Current.NextCheck);
+                Schedule(pending ? TimeSpan.FromSeconds(1) : policy.Current.NextCheck);
             }
         }
     }
@@ -353,12 +358,13 @@ public partial class MainWindow : Window
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), relativePath);
         if (!File.Exists(path))
         {
-            var dialog = new OpenFileDialog { Filter = $"{executable}|{executable}", CheckFileExists = true, Multiselect = false, Title = "Kurulu resmi uygulamayı seç" };
+            var dialog = new OpenFileDialog { Filter = $"{executable}|{executable}", CheckFileExists = true, Multiselect = false, Title = "Kurulu resmi uygulamayı seç", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) };
             if (dialog.ShowDialog(this) != true) return;
             path = dialog.FileName;
+            if (MessageBox.Show("Seçtiğin dosyanın resmi üreticiye ait kurulu uygulama olduğundan emin ol. Bu sürüm üretici imzasını doğrulamaz. Açmak istiyor musun?", "Uygulama seçimi", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         }
         if (!string.Equals(Path.GetFileName(path), executable, StringComparison.OrdinalIgnoreCase)) return;
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! }); }
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! })?.Dispose(); }
         catch (Exception) { MessageBox.Show("Uygulama başlatılamadı. Kurulumu kontrol et.", "Tunix Connect"); }
     }
 }

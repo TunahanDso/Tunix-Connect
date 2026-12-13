@@ -23,6 +23,9 @@ public sealed class RecoveryPolicy
         return Generation;
     }
 
+    // A failed measurement is uncertainty, not an established outage, but repeated uncertainty warrants a save warning.
+    public bool ObserveUnknown(long generation) => Observe(generation, false);
+
     public bool Observe(long generation, bool networkReady)
     {
         if (generation != Generation || suspended) return false;

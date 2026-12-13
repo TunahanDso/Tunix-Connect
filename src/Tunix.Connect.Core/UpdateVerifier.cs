@@ -27,10 +27,16 @@ public static class UpdateVerifier
     }
     public static async Task VerifyPackageAsync(UpdateManifest manifest, Stream package, CancellationToken token)
     {
-        if (!package.CanSeek || package.Position != 0 || package.Length != manifest.Length ||
+        token.ThrowIfCancellationRequested();
+        if (!package.CanRead || !package.CanSeek || package.Position != 0 || package.Length != manifest.Length ||
             manifest.Length is < 1 or > MaxPackageBytes)
             throw new InvalidDataException("Package length mismatch.");
+        if (manifest.Sha256 is null || manifest.Sha256.Length != 64 || !manifest.Sha256.All(Uri.IsHexDigit))
+            throw new InvalidDataException("Package digest metadata invalid.");
         var digest = await SHA256.HashDataAsync(package, token);
+        token.ThrowIfCancellationRequested();
+        if (package.Length != manifest.Length || package.Position != manifest.Length)
+            throw new InvalidDataException("Package changed during verification.");
         if (!CryptographicOperations.FixedTimeEquals(digest, Convert.FromHexString(manifest.Sha256)))
             throw new CryptographicException("Package digest mismatch.");
     }

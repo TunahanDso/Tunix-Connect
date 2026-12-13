@@ -11,3 +11,6 @@
 - [ ] Keep FortiClient until independent client passes all applicable gates.
 
 No end-user release until verified. The foundation's tests are authored but not yet run.
+
+## v0.9 evidence
+The previous seven push runs were reported failed by GitHub; latest job returned no steps and its log was unavailable. This is not a compiler diagnostic and does not prove a quota issue. Local Windows verification is an alternative. No checkbox above has been marked passed. See verification.md. Do not upload local transcripts without review (build logs can include local file paths).

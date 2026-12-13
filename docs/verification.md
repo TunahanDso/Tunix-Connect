@@ -1,0 +1,12 @@
+# v0.9 verification status and next action
+
+GitHub Windows CI runs 1–7 failed. For run 7 (49114255294), job 151080806032 returned no steps and the log endpoint returned BlobNotFound. The exact reason is unknown. Check account Actions billing/budget and the run page; do not change visibility or authorize spending merely to make CI work.
+
+## Local Windows verification (no GitHub Actions minutes required)
+On a Windows development PC with the .NET 10 SDK, from the repository root:
+
+    powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/verify-windows.ps1
+
+The script runs all core tests, synthetic DPAPI tests, lab and verifier builds, desktop build, then a WPF smoke test. The smoke test constructs windows and exercises layout and theme resources without showing them or initiating VPN, TCP probes, tray, credential or CAD operations. This is not a rendered visual test, accessibility test or a substitute for real Windows interaction. It stops at first failure. It creates artifacts/verification/<id>/result.json and verification.log. The transcript may contain local paths; review before sharing. No automatic upload locally.
+
+CI invokes the same script and attempts to retain evidence when the runner starts. Packaging requires it to pass. Actual university VPN and borrowing tests must be performed on an authorized device; no secrets needed in GitHub or chat. Keep official VPN until independent replacement is validated. No end-user release is authorized by this commit.

@@ -33,3 +33,6 @@ Four tabs keep online/offline launch prominent and move connection, borrowing an
 
 ## v0.8 distribution
 Self-contained Windows x64 publish feeds a per-user Inno Setup executable. No admin requirement, no bundled VPN drivers, no changes to SOLIDWORKS. The installer checks the session mutex and asks the user to exit Tunix before updating or uninstalling. Optional startup shortcut is off by default. The private repository is accessed via the browser with the user's GitHub session, not embedded tokens. A standalone update verifier requires an independently trusted RSA 3072+ public key and checks a detached signed manifest, increasing version, exact package name, length and SHA-256. It never executes a package. Authenticode signing, embedded publisher trust, unattended updating and rollback remain release gates.
+
+## v0.9 verification
+Local Windows verification builds all application projects, runs test programs and an offline WPF construction/layout smoke test; it writes local structured evidence and a transcript. CI reuses the same script. Unknown repeated measurements warn without claiming a confirmed outage. Diagnostic concurrent tasks are awaited together. Installer generation is gated on verification; no claim of passing tests or working VPN is made until evidence exists.

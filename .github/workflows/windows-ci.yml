@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/**', 'tests/**', 'Directory.Build.props', 'global.json', '.github/workflows/windows-ci.yml']
+    paths: ['src/**', 'tests/**', 'scripts/verify-windows.ps1', 'Directory.Build.props', 'global.json', '.github/workflows/windows-ci.yml']
   pull_request:
-    paths: ['src/**', 'tests/**', 'Directory.Build.props', 'global.json', '.github/workflows/windows-ci.yml']
+    paths: ['src/**', 'tests/**', 'scripts/verify-windows.ps1', 'Directory.Build.props', 'global.json', '.github/workflows/windows-ci.yml']
 permissions:
   contents: read
 concurrency:
@@ -14,13 +14,20 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet build src/Tunix.Connect.Desktop/Tunix.Connect.Desktop.csproj -c Release
-      - run: dotnet build src/Tunix.Connect.VpnLab/Tunix.Connect.VpnLab.csproj -c Release
-      - run: dotnet run --project tests/Tunix.Connect.Tests -c Release
-      - run: dotnet run --project tests/Tunix.Connect.Security.Tests -c Release
+      - name: Run Windows verification
+        shell: pwsh
+        run: ./scripts/verify-windows.ps1
+      - name: Collect verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-verification
+          path: artifacts/verification/
+          if-no-files-found: warn
+          retention-days: 7

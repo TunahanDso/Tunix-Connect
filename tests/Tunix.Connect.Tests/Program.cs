@@ -116,6 +116,18 @@ using (var publisher = System.Security.Cryptography.RSA.Create(3072))
     try { await UpdateVerifier.VerifyPackageAsync(verified, changed, CancellationToken.None); throw new Exception("Tampered package accepted"); }
     catch (System.Security.Cryptography.CryptographicException) { }
 }
+var uncertain = new RecoveryPolicy();
+Require(uncertain.ObserveUnknown(uncertain.Generation), "Unknown accepted for current generation");
+Require(!uncertain.Current.SaveWarning, "First uncertain measurement quiet");
+Require(uncertain.ObserveUnknown(uncertain.Generation) && uncertain.Current.SaveWarning, "Repeated uncertainty warns");
+var resetGeneration = uncertain.Invalidate();
+Require(!uncertain.ObserveUnknown(resetGeneration - 1), "Stale unknown rejected");
+Require(uncertain.Observe(resetGeneration, true) && !uncertain.Current.SaveWarning, "Fresh success clears uncertainty");
+using (var badStream = new MemoryStream(new byte[] {1,2,3}))
+{
+    try { await UpdateVerifier.VerifyPackageAsync(new UpdateManifest("0.9.1", "x", 3, "bad"), badStream, CancellationToken.None); throw new Exception("Malformed digest accepted"); }
+    catch (InvalidDataException) { }
+}
 Console.WriteLine("All core checks passed.");
 sealed class FakeProbe : IPortProbe
 {

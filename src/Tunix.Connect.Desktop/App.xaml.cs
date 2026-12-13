@@ -8,6 +8,12 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Length == 1 && e.Args[0] == "--ui-smoke-test")
+        {
+            try { UiSmokeTest.Run(); Shutdown(0); }
+            catch (Exception) { Shutdown(1); }
+            return;
+        }
         instance = new Mutex(false, @"Local\Tunix.Connect.IrmakEdition");
         try { ownsInstance = instance.WaitOne(0); }
         catch (AbandonedMutexException) { ownsInstance = true; }

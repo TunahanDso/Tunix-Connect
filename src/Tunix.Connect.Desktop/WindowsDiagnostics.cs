@@ -76,13 +76,20 @@ internal static class WindowsDiagnostics
         var dns = CheckDnsAsync(token);
         var gateway = new GatewayProbe().CheckAsync(token);
         var monitor = new LicenseMonitor(new TcpPortProbe(TimeSpan.FromSeconds(3)));
-        var samples = new List<LicenseHealth>();
-        for (int i = 0; i < 3; i++)
+        async Task<List<LicenseHealth>> SampleAsync()
         {
-            token.ThrowIfCancellationRequested();
-            samples.Add(await monitor.CheckAsync(token));
-            if (i < 2) await Task.Delay(TimeSpan.FromSeconds(1), token);
+            var samples = new List<LicenseHealth>();
+            for (int i = 0; i < 3; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                samples.Add(await monitor.CheckAsync(token));
+                if (i < 2) await Task.Delay(TimeSpan.FromSeconds(1), token);
+            }
+            return samples;
         }
-        return new(DateTimeOffset.UtcNow, route.Route, route.FortinetUp, await dns, reg64, reg32, env, samples, await gateway);
+        var sampling = SampleAsync();
+        await Task.WhenAll(dns, gateway, sampling);
+        token.ThrowIfCancellationRequested();
+        return new(DateTimeOffset.UtcNow, route.Route, route.FortinetUp, await dns, reg64, reg32, env, await sampling, await gateway);
     }
 }
