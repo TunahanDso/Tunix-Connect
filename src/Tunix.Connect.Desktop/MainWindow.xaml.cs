@@ -271,9 +271,9 @@ public partial class MainWindow : Window
     }
     private void RenderHealth(LicenseHealth health)
     {
-        Status.Text = health.NetworkReady ? "Ağ bağlantısı hazır" : "Lisans ağına erişim eksik";
+        Status.Text = health.NetworkReady ? "YTÜ ağı erişilebilir" : "YTÜ ağına erişim eksik";
         Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, health.NetworkReady ? "SuccessBrush" : "WarningBrush");
-        Detail.Text = health.NetworkReady ? "İki TCP portu erişilebilir. Lisans alımı SOLIDWORKS tarafından doğrulanır." : "VPN ağ geçidi kontrol ediliyor.";
+        Detail.Text = health.NetworkReady ? "İki TCP portu erişilebilir. Lisans kaynağı ve alımı ayrıca doğrulanmalıdır." : "VPN ağ geçidi kontrol ediliyor.";
         Manager.Text = $"Ana lisans portu (25734): {Describe(health.Manager)}";
         Vendor.Text = $"İkinci lisans portu (25735): {Describe(health.Vendor)}";
         Checked.Text = $"Son kontrol: {health.CheckedAt.LocalDateTime:HH:mm:ss}";
@@ -308,8 +308,19 @@ public partial class MainWindow : Window
     private async void Launch_Click(object sender, RoutedEventArgs e)
     {
         if (closed || suspended || activeCheck is not null) return;
-        if (await RefreshAsync() && ready && !closed && !suspended)
-            StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
+        if (!await RefreshAsync() || !ready || closed || suspended) return;
+        // Reachable university ports are not proof that CAD will use the university.
+        // Never silently launch the online workflow against a mixed or unknown source.
+        RefreshLicenseSource();
+        var evidence = LicenseSourceInspector.Inspect();
+        if (!LicenseSourceEvidence.HasOnlyUniversityEvidence(evidence.Sources))
+        {
+            LicenseGuide.Text = "YTÜ kaynağı kesin değil. Resmi istemcide Server List ve License Usage bölümlerini doğrula.";
+            Navigation.SelectedIndex = 2;
+            return;
+        }
+        if (CadRunning()) { MessageBox.Show("SOLIDWORKS zaten çalışıyor."); return; }
+        StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
     }
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
     private void BorrowTimerTick(object? sender, EventArgs e) => RenderBorrowReminder();
@@ -372,7 +383,25 @@ public partial class MainWindow : Window
     private void OfflineLaunch_Click(object sender, RoutedEventArgs e)
     {
         if (closed || suspended) return;
-        if (MessageBox.Show("SOLIDWORKS kendi resmi lisansını kontrol edecek. Ödünç lisans geçerli değilse açılmayabilir. Açmayı denemek istiyor musun?", "Çevrimdışı başlatma", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        if (CadRunning()) { MessageBox.Show("SOLIDWORKS zaten çalışıyor. Çevrimdışı açılış testi için önce normal şekilde kapat."); return; }
+        string reminderText = "Doğrulanmış bir ödünç lisans bilgisi yok.";
+        try
+        {
+            var reminder = borrowStore.Read();
+            if (reminder is not null)
+            {
+                var state = reminder.Evaluate(Today);
+                reminderText = state switch
+                {
+                    BorrowReminderState.Reported or BorrowReminderState.DueSoon =>
+                        $"Bildirilen iade tarihi: {reminder.ReturnDate:dd.MM.yyyy}. Bu kayıt lisansın geçerliliğini kanıtlamaz.",
+                    BorrowReminderState.Expired => "Bildirilen iade tarihi geçti. Resmi istemcide kontrol et.",
+                    _ => "Hatırlatıcı geçersiz. Resmi istemcide kontrol et."
+                };
+            }
+        }
+        catch (Exception) { reminderText = "Hatırlatıcı okunamadı. Resmi istemciyi kontrol et."; }
+        if (MessageBox.Show(reminderText + "\n\nSOLIDWORKS gerçek lisansı kendisi kontrol eder. Gerçek çevrimdışı test için VPN bağlantısının kapalı olduğundan ve resmi istemcide YTÜ ödünç lisansının bulunduğundan emin ol. Açmayı dene?", "Çevrimdışı başlatma", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
     }
     private void RefreshLicenseSource()
