@@ -8,6 +8,7 @@
     <ProjectReference Include="../Tunix.Connect.Security/Tunix.Connect.Security.csproj"/>
     <Compile Include="../Tunix.Connect.Desktop/IndependentVpnSession.cs" Link="Provider/IndependentVpnSession.cs"/>
     <Compile Include="../Tunix.Connect.Desktop/ProviderConsole.cs" Link="Provider/ProviderConsole.cs"/>
+    <Compile Include="../Tunix.Connect.Desktop/ProtectedEnginePath.cs" Link="Provider/ProtectedEnginePath.cs"/>
   </ItemGroup>
   <ItemGroup Condition="'$(EngineStageDir)' != ''">
     <EmbeddedResource Include="$(EngineStageDir)/engine-manifest.json" LogicalName="Tunix.Connect.Worker.EngineManifest.json"/>
