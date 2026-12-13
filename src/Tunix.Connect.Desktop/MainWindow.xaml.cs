@@ -179,7 +179,7 @@ public partial class MainWindow : Window
     private void AvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e) => Post(() => { if (!suspended) Invalidate(); });
     private void PowerChanged(object sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Suspend) Post(() => { suspended = true; borrowTimer.Stop(); Invalidate(); });
+        if (e.Mode == PowerModes.Suspend) Post(() => { suspended = true; smartCancellation?.Cancel(); engineSetupCancellation?.Cancel(); if (vpnPreparing) vpnLaunchCancellation?.Cancel(); borrowTimer.Stop(); Invalidate(); });
         else if (e.Mode == PowerModes.Resume) Post(() => { suspended = false; RenderBorrowReminder(); borrowTimer.Start(); Invalidate(); });
     }
     private void Invalidate()
@@ -398,6 +398,7 @@ public partial class MainWindow : Window
                 FlowStatus.Text = "Bağlantı veya lisans kaynağı değişti. Yeniden başla.";
                 return;
             }
+            if (closed || suspended) return;
             if (CadRunning()) { FlowStatus.Text = "SOLIDWORKS zaten açık."; return; }
             FlowStatus.Text = StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe")
                 ? "SOLIDWORKS başlatma isteği gönderildi; lisans sonucu SOLIDWORKS’te." : "Başlatma tamamlanmadı.";
@@ -434,9 +435,9 @@ public partial class MainWindow : Window
         if (!File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")))
         {
             FlowStatus.Text = "İlk kullanım: doğrulanmış VPN motoru hazırlanıyor…";
-            await PrepareEngineAsync();
+            bool installed = await PrepareEngineAsync();
             token.ThrowIfCancellationRequested();
-            if (!File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")))
+            if (!installed || !File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")))
             { FlowStatus.Text = "Motor kurulumu tamamlanmadı."; return false; }
         }
         token.ThrowIfCancellationRequested();
@@ -690,21 +691,21 @@ public partial class MainWindow : Window
             }
         }
     }
-    private async void EngineSetup_Click(object sender, RoutedEventArgs e) => await PrepareEngineAsync();
-    private async Task PrepareEngineAsync()
+    private async void EngineSetup_Click(object sender, RoutedEventArgs e) { await PrepareEngineAsync(); }
+    private async Task<bool> PrepareEngineAsync()
     {
-        if (!BundledEngine.Available || vpn.Busy || vpnPreparing || engineInstalling || closed) return;
+        if (!BundledEngine.Available || vpn.Busy || vpnPreparing || engineInstalling || closed) return false;
         if (ElevatedVpnSession.OtherEngineRunning())
         {
             EngineStatus.Text = "Motor çalışıyor. Kurulumdan önce mevcut VPN oturumunu normal kapat.";
-            return;
+            return false;
         }
         if (AuthorizedVpn.IsChecked != true)
         {
             EngineStatus.Text = "Önce üniversitenin alternatif istemci iznini doğrula.";
-            return;
+            return false;
         }
-        if (MessageBox.Show("OpenConnect 9.21 resmi yükleyicisi indirilecek ve SHA-256 doğrulanacak. Mevcut bir OpenConnect kurulumu varsa değişebilir. CAD ve diğer VPN oturumlarını önce normal şekilde kapat. Devam edilsin mi?", "VPN motoru", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show("OpenConnect 9.21 resmi yükleyicisi indirilecek ve SHA-256 doğrulanacak. Mevcut bir OpenConnect kurulumu varsa değişebilir. CAD ve diğer VPN oturumlarını önce normal şekilde kapat. Devam edilsin mi?", "VPN motoru", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
         engineInstalling = true;
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(4));
         engineSetupCancellation = cancellation;
@@ -722,6 +723,7 @@ public partial class MainWindow : Window
                 var installed = await BundledEngine.VerifyInstalledAsync(verificationDeadline.Token);
                 ProtectedEnginePath.Verify(installed.Path);
                 EngineStatus.Text = "Motor ve kurulum yetkileri doğrulandı.";
+                return true;
             }
             else EngineStatus.Text = $"Kurulum tamamlanmadı (kod {result}).";
         }
@@ -734,6 +736,7 @@ public partial class MainWindow : Window
             engineSetupCancellation = null;
             if (!closed) { EngineSetupButton.IsEnabled = true; SetVpnBusy(false); }
         }
+        return false;
     }
     private void SetVpnBusy(bool busy)
     {
