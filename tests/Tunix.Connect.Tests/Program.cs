@@ -50,6 +50,15 @@ try
     Require(elevated.UseShellExecute && elevated.Verb == "runas", "Explicit Windows UAC for upstream engine");
     Require(elevated.ArgumentList.SequenceEqual(new[] {"--protocol=fortinet","--no-dtls","https://vpn.yildiz.edu.tr:443/"}), "Exact live-tested profile, no credentials or TLS override");
     Require(!elevated.RedirectStandardInput && !elevated.RedirectStandardOutput && !elevated.RedirectStandardError, "Upstream owns interactive authentication");
+    var remembered = await VpnLaunchPlan.CreateElevatedInteractiveAsync(executable, digest, true, CancellationToken.None, "test-user");
+    Require(remembered.ArgumentList.SequenceEqual(new[] {"--protocol=fortinet","--no-dtls","--user=test-user","https://vpn.yildiz.edu.tr:443/"}), "Only optional account identifier, never password");
+    foreach (var invalid in new[] {"", "a b", "a\n--no-cert-check", "a\"b", new string('a',65)})
+    {
+        bool rejected = false;
+        try { await VpnLaunchPlan.CreateElevatedInteractiveAsync(executable,digest,true,CancellationToken.None,invalid); }
+        catch (ArgumentException) { rejected = true; }
+        Require(rejected,"Invalid remembered identifier rejected");
+    }
     bool elevatedDenied = false;
     try { await VpnLaunchPlan.CreateElevatedInteractiveAsync(executable, digest, false, CancellationToken.None); }
     catch (InvalidOperationException) { elevatedDenied = true; }
