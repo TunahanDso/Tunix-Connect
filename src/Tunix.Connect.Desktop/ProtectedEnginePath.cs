@@ -35,6 +35,48 @@ internal static class ProtectedEnginePath
                 throw new UnauthorizedAccessException("Non-administrator write access.");
         }
     }
+    // Check Program Files and all descendants on the path, and every entry under the
+    // selected directory; never follow junctions or symlinks.
+    public static void VerifyProtectedTree(string directory)
+    {
+        string programFiles = Path.GetFullPath(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+        string fullPath = Path.GetFullPath(directory);
+        if (!fullPath.StartsWith(Path.TrimEndingDirectorySeparator(programFiles) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("Protected tree must be below Program Files.");
+        var ancestors = new Stack<DirectoryInfo>();
+        DirectoryInfo? current = new DirectoryInfo(fullPath);
+        while (current is not null)
+        {
+            ancestors.Push(current);
+            if (string.Equals(current.FullName, programFiles, StringComparison.OrdinalIgnoreCase)) break;
+            current = current.Parent;
+        }
+        for (var parent = new DirectoryInfo(programFiles).Parent; parent is not null; parent = parent.Parent)
+            if ((parent.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new UnauthorizedAccessException("Redirected ancestor.");
+        foreach (var ancestor in ancestors)
+            Check(ancestor, ancestor.GetAccessControl());
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new DirectoryInfo(directory));
+        while (pending.Count > 0)
+        {
+            var parent = pending.Pop();
+            foreach (var entry in parent.EnumerateFileSystemInfos())
+            {
+                if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new UnauthorizedAccessException("Redirected protected entry.");
+                if (entry is DirectoryInfo subdirectory)
+                {
+                    Check(subdirectory, subdirectory.GetAccessControl());
+                    pending.Push(subdirectory);
+                }
+                else if (entry is FileInfo file)
+                    Check(file, file.GetAccessControl());
+                else throw new UnauthorizedAccessException("Unknown protected entry.");
+            }
+        }
+    }
+
     public static void Verify(string executable)
     {
         string root = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
