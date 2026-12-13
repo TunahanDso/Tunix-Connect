@@ -1,12 +1,16 @@
 using System.ComponentModel;
 using System.Windows;
 using Tunix.Connect.Desktop;
+using Tunix.Connect.Core;
+using Tunix.Connect.Security;
+using System.Security;
 
 namespace Tunix.Connect.VpnWorker;
 public partial class WorkerWindow : Window
 {
     private readonly IndependentVpnSession session = new();
     private bool preparing, exitRequested, shown;
+    private readonly VpnCredentialVault vault = new();
 
     public WorkerWindow()
     {
@@ -25,13 +29,16 @@ public partial class WorkerWindow : Window
     {
         bool allowed = WorkerPolicy.ReleaseEnabled && WorkerPolicy.Elevated && !preparing && !session.Busy;
         Connect.IsEnabled = Authorized.IsEnabled = Account.IsEnabled = Secret.IsEnabled = allowed;
+        RememberSecret.IsEnabled = ForgetSecret.IsEnabled = allowed;
         Disconnect.IsEnabled = session.Running;
     }
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
         if (!WorkerPolicy.ReleaseEnabled || !WorkerPolicy.Elevated || preparing || session.Busy || Authorized.IsChecked != true) return;
-        using var password = Secret.SecurePassword;
-        if (password.Length == 0 || string.IsNullOrWhiteSpace(Account.Text)) return;
+        string account = Account.Text.Trim();
+        if (!VpnLaunchPlan.IsRememberableUsername(account)) { State.Text = "Geçerli YTÜ kullanıcı adı gerekli."; return; }
+        bool useVault = RememberSecret.IsChecked == true;
+        using var entered = Secret.SecurePassword;
         Secret.Clear();
         preparing = true;
         SetControls();
@@ -40,8 +47,18 @@ public partial class WorkerWindow : Window
             State.Text = "Motor ve dosyalar doğrulanıyor.";
             var engine = await WorkerPolicy.VerifyAsync(CancellationToken.None);
             if (exitRequested) return;
+            // No vault access before all privileged release/installation gates pass.
+            // A blank password uses the saved entry only with explicit opt-in.
+            using SecureString? password = entered.Length > 0 ? entered.Copy() : useVault ? vault.Read(account) : null;
+            if (password is null || password.Length == 0) { State.Text = "Parola gerekli veya bu hesap için kayıt yok."; return; }
+            if (useVault && entered.Length > 0)
+            {
+                if (MessageBox.Show("Parola bu Windows hesabının Kimlik Bilgileri Yöneticisi’ne kaydedilsin mi? Kaydetme, başarılı VPN girişi anlamına gelmez.", "Parolayı hatırla", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+                vault.Save(account, password);
+            }
             preparing = false;
-            var code = await session.RunAsync(engine.Path, engine.Digest, true, Account.Text.Trim(), password, () =>
+            var code = await session.RunAsync(engine.Path, engine.Digest, true, account, password, () =>
             {
                 State.Text = "Motor çalışıyor; gerçek ağ erişimi henüz doğrulanmadı.";
                 SetControls();
@@ -56,6 +73,12 @@ public partial class WorkerWindow : Window
             SetControls();
             if (exitRequested) Close();
         }
+    }
+    private void ForgetSecret_Click(object sender, RoutedEventArgs e)
+    {
+        if (!WorkerPolicy.ReleaseEnabled || !WorkerPolicy.Elevated || preparing || session.Busy) return;
+        try { vault.Forget(); RememberSecret.IsChecked = false; Secret.Clear(); State.Text = "Kayıtlı parola kaldırıldı."; }
+        catch (Exception) { State.Text = "Parola kaldırılamadı; Windows Kimlik Bilgileri Yöneticisi’ni kontrol et."; }
     }
     private void Disconnect_Click(object sender, RoutedEventArgs e)
     {
