@@ -433,7 +433,7 @@ public partial class MainWindow : Window
             BorrowReminder? reminder = null;
             try { reminder = borrowStore.Read(); } catch (Exception) { }
             bool reportedBorrow = reminder?.Evaluate(Today) is BorrowReminderState.Reported or BorrowReminderState.DueSoon;
-            var borrowChoiceAtStart = retryOnline ? BorrowStartChoice.Online : DailyStartPolicy.Choose(reminder, Today, LicenseSourceInspector.Inspect().Sources, preferences.PreferOffline);
+            var borrowChoiceAtStart = DailyStartPolicy.Choose(reminder, Today, LicenseSourceInspector.Inspect().Sources, preferences.PreferOffline, retryOnline);
             if (borrowChoiceAtStart != BorrowStartChoice.Online)
             {
                 bool offline = borrowChoiceAtStart == BorrowStartChoice.TryOffline;
