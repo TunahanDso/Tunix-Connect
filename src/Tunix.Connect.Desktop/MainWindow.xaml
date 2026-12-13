@@ -11,13 +11,13 @@
       </Border>
       <StackPanel Grid.Column="1" VerticalAlignment="Center">
         <TextBlock Text="TUNIX CONNECT" FontSize="23" FontWeight="Bold"/>
-        <TextBlock Text="Irmak Edition  ·  v0.9.0 geliştirme" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+        <TextBlock Text="Irmak Edition  ·  v0.9.1 geliştirme" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
       </StackPanel>
     </Grid>
     <TabControl Grid.Row="1" x:Name="Navigation">
       <TabItem Header="_Ana ekran">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Margin="0,10,3,0">
+          <StackPanel Margin="0,10,3,0" MaxWidth="760">
             <Border Style="{StaticResource Card}" Padding="22">
               <StackPanel>
                 <Border Width="70" Height="70" CornerRadius="35" BorderThickness="2" BorderBrush="{DynamicResource BrandBrush}" Margin="0,0,0,14">
@@ -45,7 +45,7 @@
       </TabItem>
       <TabItem Header="_Bağlantı">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Margin="0,10,3,0">
+          <StackPanel Margin="0,10,3,0" MaxWidth="760">
             <TextBlock Text="Bağlantı yönetimi" Style="{StaticResource PageHeading}"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
@@ -53,9 +53,23 @@
                 <TextBlock Text="vpn.yildiz.edu.tr:443" FontFamily="Consolas" Margin="0,8"/>
                 <TextBlock Text="25734@10.250.255.10" FontFamily="Consolas" Margin="0,4"/>
                 <TextBlock x:Name="Gateway" Text="VPN ağ geçidi: —" Style="{StaticResource SecondaryText}"/>
-                <Button Content="FortiClient VPN'i aç" Click="Vpn_Click"/>
+                <TextBlock Text="Tunix VPN · Deneysel bağımsız motor" FontSize="17" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                <TextBlock Text="Güvenilir OpenConnect Windows x64 dağıtımını seç. YTÜ alternatif istemciye izin vermelidir." Style="{StaticResource SecondaryText}"/>
+                <Button x:Name="EngineBrowse" Content="VPN motorunu seç" Click="SelectEngine_Click"/>
+                <TextBlock x:Name="EngineStatus" Text="Motor seçilmedi." Style="{StaticResource SecondaryText}"/>
+                <TextBlock Text="Bağımsız kaynaktan doğrulanmış SHA-256 (openconnect.exe)" Style="{StaticResource SecondaryText}"/>
+                <TextBox x:Name="EngineDigest" MaxLength="64" AutomationProperties.Name="Güvenilir SHA-256" MinHeight="30"/>
+                <CheckBox x:Name="AuthorizedVpn" Content="YTÜ izin verdi; dağıtım ve sürücüler güvenilir." Foreground="{DynamicResource TextBrush}" Margin="0,10"/>
+                <TextBlock Text="Üniversite kullanıcı adı" Style="{StaticResource SecondaryText}"/>
+                <TextBox x:Name="VpnUser" MaxLength="256" AutomationProperties.Name="Üniversite kullanıcı adı" MinHeight="30"/>
+                <TextBlock Text="Parola (saklanmaz)" Style="{StaticResource SecondaryText}"/>
+                <PasswordBox x:Name="VpnPassword" MaxLength="1024" AutomationProperties.Name="VPN parolası" MinHeight="30"/>
+                <Button x:Name="VpnConnect" Content="Tunix VPN'e bağlan" Background="{DynamicResource PrimaryBrush}" Click="VpnConnect_Click"/>
+                <Button x:Name="VpnDisconnect" Content="VPN bağlantısını kes" IsEnabled="False" Click="VpnDisconnect_Click"/>
+                <Button x:Name="VpnConsole" Content="Motor penceresini göster (teşhis)" IsEnabled="False" Click="VpnConsole_Click"/>
+                <TextBlock x:Name="VpnState" Text="Bağlantı başlatılmadı." Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
                 <Button Content="Bağlantıyı yeniden ölç" Click="Refresh_Click"/>
-                <TextBlock Text="Bağımsız VPN motoru laboratuvar aşamasında; bu sürüm mevcut VPN oturumunu değiştirmez." Style="{StaticResource SecondaryText}"/>
+                <TextBlock Text="Bu deneysel sürüm basit parola akışını destekler. Ek MFA veya sertifika onayı gerekiyorsa işlem durur; hiçbir güvenlik doğrulaması atlanmaz. Motor ve sanal sürücü henüz pakete dahil değildir." Style="{StaticResource SecondaryText}"/>
               </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}">
@@ -70,7 +84,7 @@
       </TabItem>
       <TabItem Header="_Lisans">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Margin="0,10,3,0">
+          <StackPanel Margin="0,10,3,0" MaxWidth="760">
             <TextBlock Text="Lisans ve çevrimdışı çalışma" Style="{StaticResource PageHeading}"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
@@ -90,7 +104,7 @@
       </TabItem>
       <TabItem Header="A_yarlar">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Margin="0,10,3,0">
+          <StackPanel Margin="0,10,3,0" MaxWidth="760">
             <TextBlock Text="Ayarlar" Style="{StaticResource PageHeading}"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
@@ -115,7 +129,7 @@
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Sürüm ve güncellemeler" FontWeight="SemiBold" FontSize="17"/>
-                <TextBlock Text="v0.9.0 · Geliştirme sürümü. Otomatik yükleme kapalı; doğrulanmış yayınları GitHub üzerinden incele." Style="{StaticResource SecondaryText}"/>
+                <TextBlock Text="v0.9.1 · Geliştirme sürümü. Otomatik yükleme kapalı; doğrulanmış yayınları GitHub üzerinden incele." Style="{StaticResource SecondaryText}"/>
                 <Button Content="GitHub yayınlarını aç" Click="Releases_Click"/>
               </StackPanel>
             </Border>

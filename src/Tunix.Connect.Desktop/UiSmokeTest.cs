@@ -19,6 +19,8 @@ internal static class UiSmokeTest
             var navigation = window.FindName("Navigation") as TabControl
                 ?? throw new InvalidOperationException("Navigation missing.");
             Require(navigation.Items.Count == 4, "Four tabs required.");
+            Require(window.FindName("VpnPassword") is PasswordBox, "Masked VPN input required.");
+            Require(window.FindName("VpnDisconnect") is Button stop && !stop.IsEnabled, "No active provider initially.");
             var launch = window.FindName("Launch") as Button;
             Require(launch is not null && !launch.IsEnabled, "Unverified online launch must be disabled.");
             foreach (var light in new[] { false, true })

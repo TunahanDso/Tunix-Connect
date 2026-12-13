@@ -36,3 +36,6 @@ Self-contained Windows x64 publish feeds a per-user Inno Setup executable. No ad
 
 ## v0.9 verification
 Local Windows verification builds all application projects, runs test programs and an offline WPF construction/layout smoke test; it writes local structured evidence and a transcript. CI reuses the same script. Unknown repeated measurements warn without claiming a confirmed outage. Diagnostic concurrent tasks are awaited together. Installer generation is gated on verification; no claim of passing tests or working VPN is made until evidence exists.
+
+## v0.9.1 independent desktop provider
+The FortiClient launcher is removed. A GUI-owned, separately verified OpenConnect process receives a one-shot basic password through stdin; non-interactive mode rejects extra prompts, and the native provider retains TLS/route/driver ownership. No raw output is logged or displayed. A private-console Ctrl+C request is attempted only when the console contains the provider and our GUI; no forced termination. Manual provider installation, permission, native privilege requirements and actual route cleanup remain test gates. The TCP monitor does not assert a successful VPN handshake. UI content is constrained to 760 DIP on large screens.

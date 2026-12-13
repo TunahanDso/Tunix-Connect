@@ -24,6 +24,9 @@ public partial class MainWindow : Window
     private readonly NoticePolicy notices = new();
     private UiPreferences preferences = new();
     private bool preferencesLoaded;
+    private readonly IndependentVpnSession vpn = new();
+    private string? enginePath;
+    private bool vpnExitRequested;
 
     public MainWindow()
     {
@@ -69,6 +72,14 @@ public partial class MainWindow : Window
     public void AllowExit() => allowExit = true;
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (vpn.Busy && (allowExit || tray is null))
+        {
+            e.Cancel = true;
+            vpnExitRequested = true;
+            VpnState.Text = "Çıkmadan önce VPN normal şekilde durdurulmalı.";
+            if (vpn.Running) vpn.RequestStop();
+            return;
+        }
         if (allowExit || tray is null) return;
         e.Cancel = true;
         HideToTray();
@@ -350,8 +361,76 @@ public partial class MainWindow : Window
         if (MessageBox.Show("SOLIDWORKS lisansı kullanımdaysa ödünç alma/iade yapılamaz. Çalışmalarını kaydedip programı kapat; yetkili üniversite ağına bağlan. License Borrowing sekmesinden Borrow veya Return işlemini tamamla. Resmi ekrandaki iade tarihini burada hatırlatıcı olarak kaydedebilirsin. YTÜ izinleri geçerlidir.", "Resmi lisans işlemi", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         StartInstalled("swlmwiz.exe", "SOLIDWORKS Corp/SOLIDWORKS/setup/i386/swlmwiz.exe");
     }
-    private void Vpn_Click(object sender, RoutedEventArgs e) =>
-        StartInstalled("FortiClient.exe", "Fortinet/FortiClient/FortiClient.exe");
+    private void SelectEngine_Click(object sender, RoutedEventArgs e)
+    {
+        if (vpn.Busy) return;
+        var dialog = new OpenFileDialog { Filter = "OpenConnect|openconnect.exe", CheckFileExists = true,
+            Multiselect = false, Title = "Güvenilir OpenConnect Windows motorunu seç" };
+        if (dialog.ShowDialog(this) != true) return;
+        enginePath = dialog.FileName;
+        EngineStatus.Text = "Motor seçildi: " + Path.GetFileName(enginePath);
+    }
+    private void SetVpnBusy(bool busy)
+    {
+        VpnConnect.IsEnabled = !busy;
+        EngineBrowse.IsEnabled = !busy;
+        EngineDigest.IsEnabled = !busy;
+        AuthorizedVpn.IsEnabled = !busy;
+        VpnUser.IsEnabled = !busy;
+        VpnPassword.IsEnabled = !busy;
+        VpnDisconnect.IsEnabled = busy && vpn.Running;
+        VpnConsole.IsEnabled = busy && vpn.Running;
+    }
+    private async void VpnConnect_Click(object sender, RoutedEventArgs e)
+    {
+        if (closed || suspended || vpn.Busy) return;
+        using var password = VpnPassword.SecurePassword;
+        if (enginePath is null || AuthorizedVpn.IsChecked != true || EngineDigest.Text.Length != 64 ||
+            string.IsNullOrWhiteSpace(VpnUser.Text) || password.Length == 0)
+        {
+            VpnState.Text = "Motor, güvenilir özet, YTÜ izni ve kullanıcı bilgileri gerekli.";
+            return;
+        }
+        VpnPassword.Clear();
+        SetVpnBusy(true);
+        VpnState.Text = "Motor doğrulanıyor; bağlantı henüz kurulmadı.";
+        try
+        {
+            var code = await vpn.RunAsync(enginePath, EngineDigest.Text.Trim(), true, VpnUser.Text.Trim(), password, () =>
+            {
+                VpnState.Text = "Motor çalışıyor. Kimlik doğrulama ve ağ erişimi henüz doğrulanmadı.";
+                SetVpnBusy(true);
+                Invalidate();
+            }, CancellationToken.None);
+            VpnState.Text = $"Motor durdu (kod {code}). Ağ ve lisans durumu yeniden ölçülecek.";
+        }
+        catch (Win32Exception ex)
+        {
+            VpnState.Text = ex.NativeErrorCode == 740 ? "Motor yönetici yetkisi gerektiriyor. Bu sürüm otomatik yetki yükseltmez." :
+                "Motor başlatılamadı. Güvenilir Windows dağıtımı ve sürücüyü kontrol et.";
+        }
+        catch (Exception) { VpnState.Text = "Bağlantı başlatılamadı. İzin, motor özeti ve giriş bilgilerini kontrol et."; }
+        finally
+        {
+            if (!closed)
+            {
+                SetVpnBusy(false);
+                Invalidate();
+                if (vpnExitRequested) { vpnExitRequested = false; Close(); }
+            }
+        }
+    }
+    private void VpnDisconnect_Click(object sender, RoutedEventArgs e)
+    {
+        if (!vpn.Running) return;
+        if (MessageBox.Show("SOLIDWORKS açıksa çalışmalarını kaydet. VPN bağlantısı kesilsin mi?", "VPN", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        VpnState.Text = vpn.RequestStop() ? "Normal kapatma sinyali gönderildi; motorun çıkışı bekleniyor." :
+            "Güvenli kapatma sinyali gönderilemedi. Motor penceresinden Ctrl+C ile normal kapatmayı dene.";
+    }
+    private void VpnConsole_Click(object sender, RoutedEventArgs e)
+    {
+        if (!vpn.ShowConsole()) VpnState.Text = "Motor konsolu gösterilemedi; güvenli kapanış için motorun tamamlanmasını bekle.";
+    }
 
     private void StartInstalled(string executable, string relativePath)
     {

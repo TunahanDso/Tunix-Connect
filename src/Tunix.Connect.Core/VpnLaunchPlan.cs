@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace Tunix.Connect.Core;
 
-// Lab only: no credentials accepted, no insecure TLS switches, no client impersonation.
+// Fixed authorized endpoint; no insecure TLS switches or client impersonation.
 public static class VpnLaunchPlan
 {
     public const int ReconnectTimeoutSeconds = 120;
@@ -33,6 +33,27 @@ public static class VpnLaunchPlan
         // Only the existing authenticated session may recover, subject to server policy.
         plan.ArgumentList.Add($"--reconnect-timeout={ReconnectTimeoutSeconds}");
         plan.ArgumentList.Add("https://vpn.yildiz.edu.tr:443/");
+        return plan;
+    }
+
+    // Basic password flow only. Additional interactive forms must fail closed.
+    public static async Task<ProcessStartInfo> CreateDesktopAsync(string executable, string trustedSha256,
+        bool universityAuthorized, string username, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(username) || username.Length > 256 || username.Any(char.IsControl))
+            throw new ArgumentException("Invalid account name.");
+        var plan = await CreateAsync(executable, trustedSha256, universityAuthorized, token);
+        plan.ArgumentList.Insert(0, "--non-inter");
+        plan.ArgumentList.Insert(1, "--passwd-on-stdin");
+        plan.ArgumentList.Insert(2, "--user=" + username);
+        plan.RedirectStandardInput = true;
+        plan.RedirectStandardOutput = true;
+        plan.RedirectStandardError = true;
+        plan.StandardInputEncoding = new System.Text.UTF8Encoding(false);
+        // Retain an actual console for the Windows routing script and graceful stop.
+        // The desktop does not display or retain raw provider output.
+        plan.CreateNoWindow = false;
+        plan.WindowStyle = ProcessWindowStyle.Hidden;
         return plan;
     }
 }

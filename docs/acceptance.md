@@ -16,3 +16,10 @@ No end-user release until verified. The first automated Windows verification pas
 The previous seven push runs were reported failed by GitHub; latest job returned no steps and its log was unavailable. This is not a compiler diagnostic and does not prove a quota issue. Local Windows verification is an alternative. Only the dated automated build evidence above is marked passed; live and release gates remain open. See verification.md. Do not upload local transcripts without review (build logs can include local file paths).
 
 See [live validation](live-validation.md) for the separate controlled Windows/YTU test matrix.
+
+## Experimental desktop provider v0.9.1
+- [ ] Independently verified complete OpenConnect Windows distribution, driver, and publisher/source provenance.
+- [ ] Basic-password UI authentication, failed authentication, certificate rejection and extra-form/MFA refusal.
+- [ ] Private console control, normal cancellation during authentication and tunnel operation, OS session shutdown and route restoration.
+- [ ] No password persisted or exposed in arguments/logs; username is process metadata.
+- [ ] Approved driver/privilege design and signed bundled distribution with license notices.
