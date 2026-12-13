@@ -86,6 +86,17 @@ Require(!notices.ShouldNotifyBorrow(reminder, today.AddDays(3)), "Same-day dedup
 Require(notices.ShouldNotifyBorrow(reminder, today.AddDays(4)), "Next day reminder");
 Require(notices.ShouldNotifyBorrow(reminder, today.AddDays(6)), "Expired reminder");
 Require(!notices.ShouldNotifyBorrow(null, today.AddDays(6)), "Cleared reminder");
+Require(ConfigurationCheck.Classify(null) == ConfigurationMatch.Missing, "Missing config");
+Require(ConfigurationCheck.Classify("25734@10.250.255.10") == ConfigurationMatch.ExpectedOnly, "Expected config");
+Require(ConfigurationCheck.Classify("25734@10.250.255.10;secret-internal-host") == ConfigurationMatch.ExpectedAndOther, "Mixed config");
+Require(ConfigurationCheck.Classify("secret-internal-host") == ConfigurationMatch.OtherOnly, "Other config");
+Require(ConfigurationCheck.Classify("25734@10.250.255.100") == ConfigurationMatch.OtherOnly, "Exact match only");
+var report = new DiagnosticSummary(DateTimeOffset.UtcNow, RouteKind.FortinetCandidate, true, DnsStatus.Resolved,
+    ConfigurationMatch.ExpectedOnly, ConfigurationMatch.Missing, ConfigurationMatch.OtherOnly,
+    new[] {good,bad}, gatewayUp).ToReport();
+Require(report.Contains("TCP 25735: 1/2 successful"), "Report counts");
+Require(!report.Contains("secret-internal-host"), "No raw values");
+Require(report.Contains("not license checkout"), "No false license claim");
 Console.WriteLine("All core checks passed.");
 sealed class FakeProbe : IPortProbe
 {

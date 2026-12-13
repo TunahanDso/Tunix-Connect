@@ -73,6 +73,12 @@ public partial class MainWindow : Window
         allowExit = true;
         Close();
     }
+    private void Diagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        if (closed || suspended) return;
+        var window = new DiagnosticsWindow { Owner = this };
+        window.ShowDialog();
+    }
     private void HideToTray_Click(object sender, RoutedEventArgs e) => HideToTray();
     private void Exit_Click(object sender, RoutedEventArgs e) => ExitApplication();
     private void OnClosed(object? sender, EventArgs e)

@@ -2,7 +2,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="26">
       <TextBlock Text="TUNIX CONNECT" FontSize="27" FontWeight="Bold"/>
-      <TextBlock Text="Irmak Edition · 0.5.0 geliştirme" Foreground="#9BAAC0" Margin="0,0,0,18"/>
+      <TextBlock Text="Irmak Edition · 0.6.0 geliştirme" Foreground="#9BAAC0" Margin="0,0,0,18"/>
       <Border CornerRadius="16" Background="#182432" Padding="20">
         <StackPanel>
           <TextBlock x:Name="Status" Text="Bağlantı kontrol ediliyor" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
@@ -32,6 +32,7 @@
       </Border>
       <Button Content="FortiClient VPN'i aç" Click="Vpn_Click"/>
       <Button Content="Şimdi yeniden kontrol et" Click="Refresh_Click"/>
+      <Button Content="Ayrıntılı ağ teşhisi" Click="Diagnostics_Click"/>
       <Button Content="Sistem tepsisine küçült" Click="HideToTray_Click"/>
       <Button Content="Tunix Connect’ten çık" Click="Exit_Click"/>
       <TextBlock Text="Bağımsız VPN motoru laboratuvar aşamasında. Bu sürüm mevcut VPN bağlantısını değiştirmez." Foreground="#AAB8CC" TextWrapping="Wrap" Margin="0,8"/>

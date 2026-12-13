@@ -24,3 +24,6 @@ The official client performs borrowing and returning. Local date-only reminders 
 
 ## v0.5 interactive background agent and security
 The existing WPF monitor remains alive when hidden in the tray. No elevation, service registration or automatic startup. A per-session mutex prevents duplicates. Explicit exit stops probes and removes the icon. In-process notice deduplication limits each outage and each reminder day; OS notification delivery is not guaranteed. A standalone Windows CurrentUser DPAPI primitive is tested with synthetic secrets only and is not linked to the desktop credential flow. No credential persistence or automatic authentication yet. A privileged service is deferred until an authorized VPN provider requires it.
+
+## v0.6 diagnostics
+The manual diagnostics dialog queries the OS-selected IPv4 interface, uses adapter metadata only for a heuristic label, checks DNS and gateway TCP, classifies SNL registry values without exposing raw data, and samples both license ports. The report is generated locally and copied only by explicit user action. No registry writes, routing changes, telemetry or automatic repair. The result is a short snapshot, not proof of tunnel identity or license checkout.
