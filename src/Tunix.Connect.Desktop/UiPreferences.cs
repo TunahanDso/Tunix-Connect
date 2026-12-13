@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Tunix.Connect.Desktop;
 
-internal sealed record UiPreferences(bool LightTheme = false, bool NetworkNotifications = true, bool BorrowNotifications = true);
+internal sealed record UiPreferences(bool LightTheme = false, bool NetworkNotifications = true, bool BorrowNotifications = true, bool PreferOffline = false, bool SkipBorrowOffer = false);
 internal static class UiPreferencesStore
 {
     private static readonly string PathName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tunix Connect", "ui-preferences.json");
