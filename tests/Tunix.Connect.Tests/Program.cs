@@ -230,3 +230,12 @@ sealed class FakeProbe : IPortProbe
 {
     public Task<PortResult> CheckAsync(IPAddress address, int port, CancellationToken cancellationToken) => Task.FromResult(new PortResult(port, Reachability.Reachable, TimeSpan.Zero));
 }
+
+var dailyToday = new DateOnly(2026,12,13);
+var dailyReminder = BorrowReminder.Create(dailyToday.AddDays(10),dailyToday);
+Require(DailyStartPolicy.Choose(dailyReminder,dailyToday,LicenseSourceKind.University,true)==BorrowStartChoice.TryOffline,"Remembered offline preference");
+Require(DailyStartPolicy.Choose(dailyReminder,dailyToday,LicenseSourceKind.University,false)==BorrowStartChoice.Ask,"Ask by default");
+Require(DailyStartPolicy.Choose(dailyReminder,dailyToday.AddDays(10),LicenseSourceKind.University,true)==BorrowStartChoice.Ask,"Ask on due date");
+Require(DailyStartPolicy.Choose(dailyReminder,dailyToday.AddDays(11),LicenseSourceKind.University,true)==BorrowStartChoice.Online,"Expired reminder cannot choose offline");
+Require(DailyStartPolicy.Choose(dailyReminder,dailyToday,LicenseSourceKind.University|LicenseSourceKind.Local,true)==BorrowStartChoice.Online,"Mixed source cannot choose offline");
+Require(DailyStartPolicy.Choose(null,dailyToday,LicenseSourceKind.University,true)==BorrowStartChoice.Online,"No reported loan");
