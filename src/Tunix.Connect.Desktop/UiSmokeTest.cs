@@ -24,6 +24,8 @@ internal static class UiSmokeTest
             Require(window.FindName("AccountStatus") is TextBlock && window.FindName("ForgetAccount") is Button, "Account preference must be visible and removable.");
             Require(window.FindName("HomeConnect") is null, "Duplicate home VPN action removed.");
             Require(window.FindName("FlowStatus") is TextBlock, "Live workflow status required.");
+            Require(window.FindName("CadStatus") is TextBlock, "Observed CAD process status required.");
+            Require(window.FindName("PreferOffline") is CheckBox offline && offline.IsChecked != true && window.FindName("SkipBorrowOffer") is CheckBox skip && skip.IsChecked != true, "Daily convenience must be opt-in.");
             Require(window.FindName("VpnDisconnect") is Button stop && !stop.IsEnabled, "No active provider initially.");
             Require(window.FindName("BorrowAction") is Button && window.FindName("ReturnAction") is Button, "Separate official borrow/return actions required.");
             Require(window.FindName("LicenseSource") is TextBlock, "Read-only source evidence required.");
