@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Tunix.Connect.Core/Tunix.Connect.Core.csproj"/>
+    <ProjectReference Include="../Tunix.Connect.Security/Tunix.Connect.Security.csproj"/>
     <Compile Include="../Tunix.Connect.Desktop/IndependentVpnSession.cs" Link="Provider/IndependentVpnSession.cs"/>
     <Compile Include="../Tunix.Connect.Desktop/ProviderConsole.cs" Link="Provider/ProviderConsole.cs"/>
   </ItemGroup>
