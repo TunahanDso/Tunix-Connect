@@ -37,14 +37,19 @@ public static class VpnLaunchPlan
     }
 
     // Live-tested YTU profile. UAC elevates only the protected, verified upstream engine.
-    // No credential arguments, redirects, shell script or certificate overrides.
+    // No password/cookie arguments, redirects, shell script or certificate overrides.
+    // Optional user identifier is process metadata; it is never a password.
+    public static bool IsRememberableUsername(string? value) => value is { Length: > 0 and <= 64 } &&
+        value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
     public static async Task<ProcessStartInfo> CreateElevatedInteractiveAsync(string executable,
-        string trustedSha256, bool universityAuthorized, CancellationToken token)
+        string trustedSha256, bool universityAuthorized, CancellationToken token, string? username = null)
     {
+        if (username is not null && !IsRememberableUsername(username)) throw new ArgumentException("Invalid account identifier.");
         var plan = await CreateAsync(executable, trustedSha256, universityAuthorized, token).ConfigureAwait(false);
         plan.ArgumentList.Clear();
         plan.ArgumentList.Add("--protocol=fortinet");
         plan.ArgumentList.Add("--no-dtls");
+        if (username is not null) plan.ArgumentList.Add("--user=" + username);
         plan.ArgumentList.Add("https://vpn.yildiz.edu.tr:443/");
         plan.UseShellExecute = true;
         plan.Verb = "runas";
