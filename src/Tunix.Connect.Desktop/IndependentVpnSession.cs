@@ -16,7 +16,7 @@ internal sealed class IndependentVpnSession
     public bool Running => process is { HasExited: false };
 
     public async Task<int> RunAsync(string executable, string digest, bool authorized,
-        string username, SecureString password, Action launched, CancellationToken token)
+        string username, SecureString password, Action launched, CancellationToken token, bool workerProfile = false)
     {
         if (Busy) throw new InvalidOperationException("Session already active.");
         if (password.Length is < 1 or > 1024) throw new ArgumentException("Invalid password.");
@@ -26,7 +26,9 @@ internal sealed class IndependentVpnSession
         char[]? chars = null;
         try
         {
-            var plan = await VpnLaunchPlan.CreateDesktopAsync(executable, digest, authorized, username, token);
+            var plan = workerProfile
+                ? await VpnLaunchPlan.CreateWorkerAsync(executable, digest, authorized, username, token)
+                : await VpnLaunchPlan.CreateDesktopAsync(executable, digest, authorized, username, token);
             token.ThrowIfCancellationRequested();
             // Copy only into a short-lived mutable buffer. No password in arguments, environment or storage.
             memory = Marshal.SecureStringToGlobalAllocUnicode(password);
