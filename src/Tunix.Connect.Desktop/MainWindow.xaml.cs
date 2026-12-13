@@ -29,7 +29,7 @@ public partial class MainWindow : Window
     private bool vpnExitRequested, vpnPreparing, engineInstalling;
     private CancellationTokenSource? engineSetupCancellation, vpnLaunchCancellation, smartCancellation;
     private bool smartBusy;
-    private bool cadLaunchRequested;
+    private bool cadLaunchRequested, offlineLaunchPending, retryOnline;
     private DateTimeOffset cadLaunchTime;
     private const string AccountKey = @"Software\Tunix Connect\Account";
     private string? vpnAccount;
@@ -417,6 +417,7 @@ public partial class MainWindow : Window
     private async void Launch_Click(object sender, RoutedEventArgs e)
     {
         if (closed || suspended || smartBusy || engineInstalling || vpnPreparing) return;
+        RenderCadStatus();
         if (CadRunning()) { FlowStatus.Text = "SOLIDWORKS zaten açık."; RenderCadStatus(); return; }
         if (cadLaunchRequested && DateTimeOffset.UtcNow - cadLaunchTime < TimeSpan.FromSeconds(30))
         { FlowStatus.Text = "SOLIDWORKS başlatma isteği zaten gönderildi."; return; }
@@ -432,7 +433,7 @@ public partial class MainWindow : Window
             BorrowReminder? reminder = null;
             try { reminder = borrowStore.Read(); } catch (Exception) { }
             bool reportedBorrow = reminder?.Evaluate(Today) is BorrowReminderState.Reported or BorrowReminderState.DueSoon;
-            var borrowChoiceAtStart = DailyStartPolicy.Choose(reminder, Today, LicenseSourceInspector.Inspect().Sources, preferences.PreferOffline);
+            var borrowChoiceAtStart = retryOnline ? BorrowStartChoice.Online : DailyStartPolicy.Choose(reminder, Today, LicenseSourceInspector.Inspect().Sources, preferences.PreferOffline);
             if (borrowChoiceAtStart != BorrowStartChoice.Online)
             {
                 bool offline = borrowChoiceAtStart == BorrowStartChoice.TryOffline;
@@ -450,7 +451,7 @@ public partial class MainWindow : Window
                     if (CadRunning() || closed || suspended) return;
                     if (!LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceInspector.Inspect().Sources))
                     { FlowStatus.Text = "Lisans kaynağı değişti; tekrar başla."; return; }
-                    RequestCadLaunch("Yeni VPN oturumu açılmadı.");
+                    RequestCadLaunch("Yeni VPN oturumu açılmadı.", offline: true);
                     return;
                 }
             }
@@ -519,7 +520,7 @@ public partial class MainWindow : Window
     private void SetSmartBusy(bool busy)
     {
         Launch.IsEnabled = !busy && !suspended;
-        Launch.Content = busy ? "Hazırlanıyor…" : "Çalışmaya başla";
+        UpdateLaunchCaption();
         ForgetAccount.IsEnabled = !busy && !vpn.Busy && !vpnPreparing && !engineInstalling;
         // Maintenance actions cannot race the guided workflow.
         for (int i = 1; i < Navigation.Items.Count; i++)
@@ -600,12 +601,20 @@ public partial class MainWindow : Window
         dialog.Content = panel;
         return dialog.ShowDialog() == true;
     }
-    private void RequestCadLaunch(string context)
+    private void UpdateLaunchCaption()
     {
+        Launch.Content = smartBusy ? "Hazırlanıyor…" : retryOnline ? "VPN ile yeniden dene" : "Çalışmaya başla";
+    }
+    private void RequestCadLaunch(string context, bool offline = false)
+    {
+        retryOnline = false;
+        offlineLaunchPending = offline;
         cadLaunchRequested = StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
         cadLaunchTime = DateTimeOffset.UtcNow;
         FlowStatus.Text = cadLaunchRequested ? context + " Başlatma isteği gönderildi; lisans sonucu SOLIDWORKS’te." : "Başlatma tamamlanmadı.";
+        if (!cadLaunchRequested) { retryOnline = offline; offlineLaunchPending = false; }
         RenderCadStatus();
+        UpdateLaunchCaption();
     }
     private void RenderCadStatus()
     {
@@ -614,17 +623,26 @@ public partial class MainWindow : Window
             if (CadRunning())
             {
                 cadLaunchRequested = false;
-                CadStatus.Text = "SOLIDWORKS çalışıyor · lisans sonucu uygulamada.";
+                offlineLaunchPending = false;
+                retryOnline = false;
+                CadStatus.Text = "SOLIDWORKS işlemi çalışıyor · lisans sonucu uygulamada.";
             }
             else if (cadLaunchRequested && DateTimeOffset.UtcNow - cadLaunchTime < TimeSpan.FromSeconds(30))
                 CadStatus.Text = "SOLIDWORKS başlatılıyor…";
             else
             {
-                CadStatus.Text = cadLaunchRequested ? "SOLIDWORKS işlemi görülmedi; uygulamayı kontrol et." : "SOLIDWORKS kapalı.";
+                if (cadLaunchRequested && offlineLaunchPending)
+                {
+                    retryOnline = true;
+                    FlowStatus.Text = "Çevrimdışı denemede SOLIDWORKS işlemi görülmedi. İstersen aynı düğmeyle VPN üzerinden yeniden dene.";
+                }
+                CadStatus.Text = retryOnline ? "SOLIDWORKS işlemi görülmedi · çevrimiçi deneme yapılabilir." : cadLaunchRequested ? "SOLIDWORKS işlemi görülmedi; uygulamayı kontrol et." : "SOLIDWORKS kapalı.";
                 cadLaunchRequested = false;
+                offlineLaunchPending = false;
             }
         }
         catch (Exception) { CadStatus.Text = "SOLIDWORKS işlem durumu okunamadı."; }
+        UpdateLaunchCaption();
     }
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
     private void BorrowTimerTick(object? sender, EventArgs e) { RenderBorrowReminder(); RefreshLicenseSource(); RenderCadStatus(); }
@@ -675,13 +693,13 @@ public partial class MainWindow : Window
             return;
         }
         if (MessageBox.Show("Bu tarih resmi License Borrowing ekranından kontrol edildi mi? Yalnızca hatırlatıcı kaydedilecek.", "İade tarihi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        try { borrowStore.Save(BorrowReminder.Create(DateOnly.FromDateTime(selected), Today)); RenderBorrowReminder(); }
+        try { borrowStore.Save(BorrowReminder.Create(DateOnly.FromDateTime(selected), Today)); retryOnline = false; UpdateLaunchCaption(); RenderBorrowReminder(); }
         catch (Exception) { MessageBox.Show("Tarih kaydedilemedi. Tarihi ve yerel dosya erişimini kontrol et."); }
     }
     private void ClearBorrow_Click(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show("Bu yalnızca yerel hatırlatıcıyı kaldırır; gerçek lisansı iade etmez. Devam edilsin mi?", "Hatırlatıcı", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        try { borrowStore.Clear(); BorrowDate.SelectedDate = null; RenderBorrowReminder(); }
+        try { borrowStore.Clear(); BorrowDate.SelectedDate = null; retryOnline = false; UpdateLaunchCaption(); RenderBorrowReminder(); }
         catch (Exception) { MessageBox.Show("Hatırlatıcı kaldırılamadı."); }
     }
     private void OfflineLaunch_Click(object sender, RoutedEventArgs e)
