@@ -8,7 +8,7 @@ public static class EngineInventory
 {
     public static async Task<string> VerifyAsync(string directory, Stream trustedManifest, CancellationToken token, bool installedDistribution = false)
     {
-        var manifest = await JsonSerializer.DeserializeAsync<EngineManifest>(trustedManifest, cancellationToken: token)
+        var manifest = await JsonSerializer.DeserializeAsync<EngineManifest>(trustedManifest, cancellationToken: token).ConfigureAwait(false)
             ?? throw new InvalidDataException("Missing engine manifest.");
         if (manifest.Version != "9.21" || manifest.Files is null || manifest.Files.Count is < 3 or > 200)
             throw new InvalidDataException("Unapproved engine manifest.");
@@ -32,7 +32,7 @@ public static class EngineInventory
                 !digest.All(Uri.IsHexDigit) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidDataException("Unexpected engine file.");
             await using var stream = File.OpenRead(path);
-            var hash = await SHA256.HashDataAsync(stream, token);
+            var hash = await SHA256.HashDataAsync(stream, token).ConfigureAwait(false);
             if (!CryptographicOperations.FixedTimeEquals(hash, Convert.FromHexString(digest)))
                 throw new CryptographicException("Engine file changed.");
         }

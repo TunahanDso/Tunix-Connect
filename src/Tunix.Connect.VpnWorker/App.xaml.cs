@@ -23,12 +23,6 @@ public partial class App : Application
             catch (Exception) { Shutdown(1); }
             return;
         }
-        if (e.Args.Length == 2 && e.Args[0] == "--verify-installation")
-        {
-            try { InstallProbe.RunAsync(e.Args[1]).GetAwaiter().GetResult(); Shutdown(0); }
-            catch (Exception) { Shutdown(1); }
-            return;
-        }
         if (e.Args.Length != 0) { Shutdown(2); return; }
         var window = new WorkerWindow();
         MainWindow = window;

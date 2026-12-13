@@ -45,6 +45,7 @@ try {
             if ($p.ExitCode -ne 0) { throw "Smoke test failed ($($p.ExitCode))." }
         } finally { $p.Dispose() }
     }
+    Check-Step 'Offline installation probe build' { Invoke-DotnetChecked @('build','src/Tunix.Connect.EngineProbe','-c','Release') }
     Check-Step 'Restricted VPN worker build' { Invoke-DotnetChecked @('build','src/Tunix.Connect.VpnWorker','-c','Release') }
     Check-Step 'Worker offline fail-closed test' {
         $exe = Join-Path $root 'src\Tunix.Connect.VpnWorker\bin\Release\net10.0-windows\Tunix.Connect.VpnWorker.exe'

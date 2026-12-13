@@ -30,3 +30,5 @@ See [live validation](live-validation.md) for the separate controlled Windows/YT
 - [ ] Separate credential-entry window only until authenticated IPC and safe one-window flow are implemented.
 - [ ] Actual upstream installed layout and offline validation on disposable Windows runner.
 Worker release is hard-disabled in source and not included in public installer. Offline smoke test does not prove administrator operation.
+
+The v0.9.4 Worker offline test passed, but installed-inventory verification timed out. The v0.9.5 console probe is intended to resolve the dispatcher issue and report any actual layout mismatch; the real installation gate is not yet marked passed.

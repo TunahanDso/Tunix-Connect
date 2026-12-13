@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         {
             EngineStatus.Text = BundledEngine.Present ? "OpenConnect 9.21 bulundu · bağlantı öncesi bütünlük doğrulanır." : "OpenConnect motoru henüz kurulmadı.";
             EngineSetupButton.Visibility = Visibility.Visible;
+            EngineCheck.Visibility = Visibility.Visible;
             EngineBrowse.Visibility = Visibility.Collapsed;
             EngineDigest.Visibility = Visibility.Collapsed;
             DigestLabel.Visibility = Visibility.Collapsed;
@@ -378,6 +379,33 @@ public partial class MainWindow : Window
         if (MessageBox.Show("SOLIDWORKS lisansı kullanımdaysa ödünç alma/iade yapılamaz. Çalışmalarını kaydedip programı kapat; yetkili üniversite ağına bağlan. License Borrowing sekmesinden Borrow veya Return işlemini tamamla. Resmi ekrandaki iade tarihini burada hatırlatıcı olarak kaydedebilirsin. YTÜ izinleri geçerlidir.", "Resmi lisans işlemi", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         StartInstalled("swlmwiz.exe", "SOLIDWORKS Corp/SOLIDWORKS/setup/i386/swlmwiz.exe");
     }
+    private async void EngineCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (!BundledEngine.Available || vpn.Busy || vpnPreparing || engineInstalling || closed) return;
+        vpnPreparing = true;
+        SetVpnBusy(true);
+        try
+        {
+            EngineStatus.Text = "Kurulu dosyalar doğrulanıyor…";
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await BundledEngine.VerifyAsync(deadline.Token);
+            EngineStatus.Text = "Motor bütünlüğü doğrulandı. Bu sonuç VPN oturumunu veya sürücü yetkisini doğrulamaz.";
+        }
+        catch (DirectoryNotFoundException) { EngineStatus.Text = "Motor bulunamadı. Önce VPN motorunu hazırla."; }
+        catch (System.Security.Cryptography.CryptographicException) { EngineStatus.Text = "Motor dosyası değiştirilmiş. Bağlantı engellendi."; }
+        catch (InvalidDataException) { EngineStatus.Text = "Kurulu dosya düzeni onaylı envantere uymuyor. Bağlantı engellendi."; }
+        catch (OperationCanceledException) { EngineStatus.Text = "Motor denetimi zaman aşımına uğradı."; }
+        catch (Exception) { EngineStatus.Text = "Motor denetlenemedi; bağlantı doğrulanmadı."; }
+        finally
+        {
+            vpnPreparing = false;
+            if (!closed)
+            {
+                SetVpnBusy(false);
+                if (vpnExitRequested) { vpnExitRequested = false; Close(); }
+            }
+        }
+    }
     private async void EngineSetup_Click(object sender, RoutedEventArgs e)
     {
         if (!BundledEngine.Available || vpn.Busy || vpnPreparing || engineInstalling || closed) return;
@@ -428,6 +456,7 @@ public partial class MainWindow : Window
     {
         VpnConnect.IsEnabled = !busy && !engineInstalling;
         EngineSetupButton.IsEnabled = !busy && !engineInstalling;
+        EngineCheck.IsEnabled = !busy && !engineInstalling;
         EngineBrowse.IsEnabled = !busy;
         EngineDigest.IsEnabled = !busy;
         AuthorizedVpn.IsEnabled = !busy;
@@ -465,6 +494,7 @@ public partial class MainWindow : Window
                 VpnState.Text = "Motor çalışıyor. Kimlik doğrulama ve ağ erişimi henüz doğrulanmadı.";
                 SetVpnBusy(true);
                 Invalidate();
+                if (vpnExitRequested) vpn.RequestStop();
             }, CancellationToken.None);
             VpnState.Text = $"Motor durdu (kod {code}). Ağ ve lisans durumu yeniden ölçülecek.";
         }

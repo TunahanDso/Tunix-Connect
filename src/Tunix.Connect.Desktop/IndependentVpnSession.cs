@@ -26,6 +26,8 @@ internal sealed class IndependentVpnSession
         char[]? chars = null;
         try
         {
+            var plan = await VpnLaunchPlan.CreateDesktopAsync(executable, digest, authorized, username, token);
+            token.ThrowIfCancellationRequested();
             // Copy only into a short-lived mutable buffer. No password in arguments, environment or storage.
             memory = Marshal.SecureStringToGlobalAllocUnicode(password);
             chars = new char[password.Length];
@@ -34,8 +36,6 @@ internal sealed class IndependentVpnSession
                 if (c is '\r' or '\n' or '\0') throw new ArgumentException("Invalid password characters.");
             Marshal.ZeroFreeGlobalAllocUnicode(memory);
             memory = IntPtr.Zero;
-            var plan = await VpnLaunchPlan.CreateDesktopAsync(executable, digest, authorized, username, token);
-            token.ThrowIfCancellationRequested();
             child = Process.Start(plan) ?? throw new InvalidOperationException("Provider not started.");
             process = child;
             starting = false;
@@ -57,7 +57,7 @@ internal sealed class IndependentVpnSession
                 try { child.StandardInput.Close(); } catch (Exception) { }
                 ProviderConsole.TrySignal(child.Id, true);
             }
-            finally { Array.Clear(chars); }
+            finally { Array.Clear(chars); password.Dispose(); }
             await child.WaitForExitAsync();
             await Task.WhenAll(output, error);
             return child.ExitCode;
