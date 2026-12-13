@@ -100,6 +100,14 @@ public partial class MainWindow : Window
         var window = new DiagnosticsWindow { Owner = this };
         window.ShowDialog();
     }
+    private void Releases_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://github.com/TunahanDso/Tunix-Connect/releases") { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception) { MessageBox.Show("Yayın sayfası açılamadı."); }
+    }
     private void HideToTray_Click(object sender, RoutedEventArgs e) => HideToTray();
     private void Exit_Click(object sender, RoutedEventArgs e) => ExitApplication();
     private void OnClosed(object? sender, EventArgs e)

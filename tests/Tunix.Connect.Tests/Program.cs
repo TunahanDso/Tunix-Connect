@@ -97,6 +97,25 @@ var report = new DiagnosticSummary(DateTimeOffset.UtcNow, RouteKind.FortinetCand
 Require(report.Contains("TCP 25735: 1/2 successful"), "Report counts");
 Require(!report.Contains("secret-internal-host"), "No raw values");
 Require(report.Contains("not license checkout"), "No false license claim");
+using (var publisher = System.Security.Cryptography.RSA.Create(3072))
+{
+    var data = new byte[] {1,2,3,4};
+    var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
+    var update = new UpdateManifest("0.8.1","Tunix-Connect-0.8.1-win-x64-setup.exe", data.Length, hash);
+    var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(update);
+    var signature = publisher.SignData(json, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+    var verified = UpdateVerifier.VerifyManifest(json, signature, publisher, new Version(0,8,0));
+    using var package = new MemoryStream(data);
+    await UpdateVerifier.VerifyPackageAsync(verified, package, CancellationToken.None);
+    try { UpdateVerifier.VerifyManifest(json, signature, publisher, new Version(0,8,1)); throw new Exception("Downgrade or same-version accepted"); }
+    catch (InvalidDataException) { }
+    using var wrongKey = System.Security.Cryptography.RSA.Create(3072);
+    try { UpdateVerifier.VerifyManifest(json, signature, wrongKey, new Version(0,8,0)); throw new Exception("Wrong signer accepted"); }
+    catch (System.Security.Cryptography.CryptographicException) { }
+    using var changed = new MemoryStream(new byte[] {1,2,3,5});
+    try { await UpdateVerifier.VerifyPackageAsync(verified, changed, CancellationToken.None); throw new Exception("Tampered package accepted"); }
+    catch (System.Security.Cryptography.CryptographicException) { }
+}
 Console.WriteLine("All core checks passed.");
 sealed class FakeProbe : IPortProbe
 {

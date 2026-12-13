@@ -30,3 +30,6 @@ The manual diagnostics dialog queries the OS-selected IPv4 interface, uses adapt
 
 ## v0.7 desktop
 Four tabs keep online/offline launch prominent and move connection, borrowing and preferences into separate views. The existing monitor and actions are reused; theme brushes are dynamic resources. User preferences are stored separately from borrowing reminders and contain only theme and two notification switches. Turning off notifications does not stop checks or hide in-app warnings. The DPI manifest requests PerMonitorV2 and asInvoker; scaling and accessibility require actual Windows validation.
+
+## v0.8 distribution
+Self-contained Windows x64 publish feeds a per-user Inno Setup executable. No admin requirement, no bundled VPN drivers, no changes to SOLIDWORKS. The installer checks the session mutex and asks the user to exit Tunix before updating or uninstalling. Optional startup shortcut is off by default. The private repository is accessed via the browser with the user's GitHub session, not embedded tokens. A standalone update verifier requires an independently trusted RSA 3072+ public key and checks a detached signed manifest, increasing version, exact package name, length and SHA-256. It never executes a package. Authenticode signing, embedded publisher trust, unattended updating and rollback remain release gates.

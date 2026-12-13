@@ -1,0 +1,23 @@
+name: Windows development package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test and publish self-contained Windows build
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -SkipInstaller
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tunix-connect-unsigned-development-win-x64
+          path: artifacts/win-x64/*/publish/
+          if-no-files-found: error
+          retention-days: 7
