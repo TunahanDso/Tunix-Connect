@@ -18,3 +18,6 @@ References:
 - https://www.infradead.org/openconnect/fortinet.html
 - https://help.solidworks.com/2024/english/SolidWorks/Install_Guide/t_borrowing_snl_licenses.htm
 - https://help.solidworks.com/2024/english/SolidWorks/install_guide/t_returning_borrowed_snl_licenses.htm
+
+## v0.4 borrowing
+The official client performs borrowing and returning. Local date-only reminders are not license records and are never consulted as authorization. Offline launch is an explicit user action that invokes the normal SOLIDWORKS executable, which performs its own licensing. No license cache, registry licensing state or server protocol is changed. Expiry warnings are shown in the open application only.

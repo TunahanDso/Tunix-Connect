@@ -15,6 +15,8 @@ public partial class MainWindow : Window
     private readonly GatewayProbe gatewayProbe = new();
     private readonly RecoveryPolicy policy = new();
     private readonly DispatcherTimer timer = new();
+    private readonly DispatcherTimer borrowTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private readonly BorrowReminderStore borrowStore = new();
     private CancellationTokenSource? activeCheck;
     private bool started, closed, suspended, pending, ready;
 
@@ -22,6 +24,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         timer.Tick += TimerTick;
+        borrowTimer.Tick += BorrowTimerTick;
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
@@ -29,6 +32,8 @@ public partial class MainWindow : Window
     {
         if (started || closed) return;
         started = true;
+        LoadBorrowReminder();
+        borrowTimer.Start();
         NetworkChange.NetworkAddressChanged += AddressChanged;
         NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
         SystemEvents.PowerModeChanged += PowerChanged;
@@ -39,6 +44,8 @@ public partial class MainWindow : Window
         closed = true;
         timer.Stop();
         timer.Tick -= TimerTick;
+        borrowTimer.Stop();
+        borrowTimer.Tick -= BorrowTimerTick;
         activeCheck?.Cancel();
         if (!started) return;
         NetworkChange.NetworkAddressChanged -= AddressChanged;
@@ -54,8 +61,8 @@ public partial class MainWindow : Window
     private void AvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e) => Post(() => { if (!suspended) Invalidate(); });
     private void PowerChanged(object sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Suspend) Post(() => { suspended = true; Invalidate(); });
-        else if (e.Mode == PowerModes.Resume) Post(() => { suspended = false; Invalidate(); });
+        if (e.Mode == PowerModes.Suspend) Post(() => { suspended = true; borrowTimer.Stop(); Invalidate(); });
+        else if (e.Mode == PowerModes.Resume) Post(() => { suspended = false; RenderBorrowReminder(); borrowTimer.Start(); Invalidate(); });
     }
     private void Invalidate()
     {
@@ -184,10 +191,72 @@ public partial class MainWindow : Window
         if (await RefreshAsync() && ready && !closed && !suspended)
             StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
     }
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+    private void BorrowTimerTick(object? sender, EventArgs e) => RenderBorrowReminder();
+    private void LoadBorrowReminder()
+    {
+        BorrowDate.DisplayDateStart = DateTime.Today;
+        BorrowDate.DisplayDateEnd = DateTime.Today.AddDays(30);
+        try
+        {
+            var reminder = borrowStore.Read();
+            if (reminder is not null && reminder.ReturnDate >= Today && reminder.ReturnDate.DayNumber - Today.DayNumber <= 30)
+                BorrowDate.SelectedDate = reminder.ReturnDate.ToDateTime(TimeOnly.MinValue);
+        }
+        catch (Exception) { /* Render displays the storage error. */ }
+        RenderBorrowReminder();
+    }
+    private void RenderBorrowReminder()
+    {
+        try
+        {
+            var reminder = borrowStore.Read();
+            var status = reminder?.Evaluate(Today) ?? BorrowReminderState.None;
+            var date = reminder?.ReturnDate.ToString("dd.MM.yyyy");
+            BorrowStatus.Text = status switch
+            {
+                BorrowReminderState.None => "Kayıtlı iade tarihi yok.",
+                BorrowReminderState.Reported => $"Bildirilen iade tarihi: {date}. Lisans doğrulanmadı.",
+                BorrowReminderState.DueSoon => $"Dikkat: bildirilen iade tarihi {date}. Resmi lisans durumunu kontrol et.",
+                BorrowReminderState.Expired => $"Bildirilen iade tarihi geçti ({date}). Resmi yöneticiyi kontrol et.",
+                _ => "Tarih kaydı geçersiz; resmi yöneticiyi kontrol et."
+            };
+            BorrowStatus.Foreground = new SolidColorBrush(status is BorrowReminderState.DueSoon or BorrowReminderState.Expired or BorrowReminderState.Invalid
+                ? Color.FromRgb(255,209,138) : Color.FromRgb(170,184,204));
+        }
+        catch (Exception)
+        {
+            BorrowStatus.Text = "Hatırlatıcı okunamadı. Resmi lisans durumunu kontrol et.";
+            BorrowStatus.Foreground = new SolidColorBrush(Color.FromRgb(255,209,138));
+        }
+    }
+    private void RecordBorrow_Click(object sender, RoutedEventArgs e)
+    {
+        if (BorrowDate.SelectedDate is not DateTime selected)
+        {
+            MessageBox.Show("Önce resmi lisans ekranında görünen iade tarihini seç.");
+            return;
+        }
+        if (MessageBox.Show("Bu tarih resmi License Borrowing ekranından kontrol edildi mi? Yalnızca hatırlatıcı kaydedilecek.", "İade tarihi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try { borrowStore.Save(BorrowReminder.Create(DateOnly.FromDateTime(selected), Today)); RenderBorrowReminder(); }
+        catch (Exception) { MessageBox.Show("Tarih kaydedilemedi. Tarihi ve yerel dosya erişimini kontrol et."); }
+    }
+    private void ClearBorrow_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show("Bu yalnızca yerel hatırlatıcıyı kaldırır; gerçek lisansı iade etmez. Devam edilsin mi?", "Hatırlatıcı", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try { borrowStore.Clear(); BorrowDate.SelectedDate = null; RenderBorrowReminder(); }
+        catch (Exception) { MessageBox.Show("Hatırlatıcı kaldırılamadı."); }
+    }
+    private void OfflineLaunch_Click(object sender, RoutedEventArgs e)
+    {
+        if (closed || suspended) return;
+        if (MessageBox.Show("SOLIDWORKS kendi resmi lisansını kontrol edecek. Ödünç lisans geçerli değilse açılmayabilir. Açmayı denemek istiyor musun?", "Çevrimdışı başlatma", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
+    }
     private void Borrow_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show("SOLIDWORKS'ü kaydedip kapat. Yetkili üniversite ağına bağlan. License Borrowing sekmesinde ürünü ve süreyi seç, Borrow veya Return işlemini yap ve Refresh ile sonucu doğrula. Üniversite izinleri geçerlidir.", "Resmi lisans işlemi");
-        StartInstalled("swlmwiz.exe", "SOLIDWORKS Corp/SolidNetWork License Manager/client/swlmwiz.exe");
+        if (MessageBox.Show("SOLIDWORKS lisansı kullanımdaysa ödünç alma/iade yapılamaz. Çalışmalarını kaydedip programı kapat; yetkili üniversite ağına bağlan. License Borrowing sekmesinden Borrow veya Return işlemini tamamla. Resmi ekrandaki iade tarihini burada hatırlatıcı olarak kaydedebilirsin. YTÜ izinleri geçerlidir.", "Resmi lisans işlemi", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+        StartInstalled("swlmwiz.exe", "SOLIDWORKS Corp/SOLIDWORKS/setup/i386/swlmwiz.exe");
     }
     private void Vpn_Click(object sender, RoutedEventArgs e) =>
         StartInstalled("FortiClient.exe", "Fortinet/FortiClient/FortiClient.exe");

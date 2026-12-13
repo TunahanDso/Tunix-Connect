@@ -2,7 +2,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="26">
       <TextBlock Text="TUNIX CONNECT" FontSize="27" FontWeight="Bold"/>
-      <TextBlock Text="Irmak Edition · 0.3.0 geliştirme" Foreground="#9BAAC0" Margin="0,0,0,18"/>
+      <TextBlock Text="Irmak Edition · 0.4.0 geliştirme" Foreground="#9BAAC0" Margin="0,0,0,18"/>
       <Border CornerRadius="16" Background="#182432" Padding="20">
         <StackPanel>
           <TextBlock x:Name="Status" Text="Bağlantı kontrol ediliyor" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
@@ -17,11 +17,23 @@
       <TextBlock x:Name="Recovery" Foreground="#AAB8CC" TextWrapping="Wrap" Margin="0,4"/>
       <TextBlock x:Name="Warning" Foreground="#FFD18A" TextWrapping="Wrap" Margin="0,8"/>
       <Button x:Name="Launch" Content="SOLIDWORKS'ü başlat" Background="#3976E8" IsEnabled="False" Click="Launch_Click"/>
-      <Button Content="Lisans ödünç al / iade et" Click="Borrow_Click"/>
+      <Border CornerRadius="12" Background="#182432" Padding="14" Margin="0,8">
+        <StackPanel>
+          <TextBlock Text="Çevrimdışı çalışma" FontWeight="SemiBold" FontSize="17"/>
+          <TextBlock x:Name="BorrowStatus" Text="Ödünç lisans hatırlatıcısı yükleniyor." TextWrapping="Wrap" Margin="0,8"/>
+          <Button Content="Resmi ödünç alma / iade ekranı" Click="Borrow_Click"/>
+          <TextBlock Text="Resmi ekranda gördüğün iade tarihi:" TextWrapping="Wrap" Margin="0,8,0,4"/>
+          <DatePicker x:Name="BorrowDate" AutomationProperties.Name="Ödünç lisans iade tarihi"/>
+          <Button Content="İade tarihi hatırlatıcısını kaydet" Click="RecordBorrow_Click"/>
+          <Button Content="Hatırlatıcıyı kaldır" Click="ClearBorrow_Click"/>
+          <Button Content="SOLIDWORKS'ü çevrimdışı açmayı dene" Click="OfflineLaunch_Click"/>
+          <TextBlock Text="Tarih kaydı lisansın geçerliliğini kanıtlamaz. Asıl doğrulama SOLIDWORKS tarafından yapılır." Foreground="#AAB8CC" TextWrapping="Wrap" Margin="0,8"/>
+        </StackPanel>
+      </Border>
       <Button Content="FortiClient VPN'i aç" Click="Vpn_Click"/>
       <Button Content="Şimdi yeniden kontrol et" Click="Refresh_Click"/>
       <TextBlock Text="Bağımsız VPN motoru laboratuvar aşamasında. Bu sürüm mevcut VPN bağlantısını değiştirmez." Foreground="#AAB8CC" TextWrapping="Wrap" Margin="0,8"/>
-      <TextBlock Text="Ödünç alma resmi lisans yöneticisinden yapılır. Bu sürüm ödünç lisansı otomatik doğrulamaz; çevrimdışı başlatma için normal SOLIDWORKS kısayolunu kullan." Foreground="#AAB8CC" TextWrapping="Wrap" Margin="0,12"/>
+      <TextBlock Text="Ödünç alma ve iade resmi lisans yöneticisinden yapılır; hatırlatıcı yalnızca uygulama açıkken güncellenir." Foreground="#AAB8CC" TextWrapping="Wrap" Margin="0,12"/>
       <TextBlock Text="Designed by Tunahan · Made for Irmak ♡" Foreground="#E7A5B9" HorizontalAlignment="Center" Margin="0,14,0,0"/>
     </StackPanel>
   </ScrollViewer>

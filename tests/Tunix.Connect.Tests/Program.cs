@@ -62,7 +62,19 @@ var sleeping = recovery.Invalidate(true);
 Require(!recovery.Observe(sleeping, true) && recovery.Current.Phase == RecoveryPhase.Suspended, "Suspend rejects measurements");
 var resumed = recovery.Invalidate();
 Require(!recovery.Observe(sleeping, true) && recovery.Observe(resumed, true), "Resume needs fresh generation");
-Console.WriteLine("All foundation, diagnostic and recovery policy checks passed.");
+var today = new DateOnly(2026, 12, 13);
+var reminder = BorrowReminder.Create(today.AddDays(5), today);
+Require(reminder.Evaluate(today) == BorrowReminderState.Reported, "Reported only");
+Require(reminder.Evaluate(today.AddDays(3)) == BorrowReminderState.DueSoon, "Two-day warning");
+Require(reminder.Evaluate(today.AddDays(5)) == BorrowReminderState.DueSoon, "Return day is warning");
+Require(reminder.Evaluate(today.AddDays(6)) == BorrowReminderState.Expired, "Date passed");
+Require(reminder.Evaluate(today.AddDays(-1)) == BorrowReminderState.Invalid, "Clock rollback detected");
+Require(new BorrowReminder(today.AddDays(31), today).Evaluate(today) == BorrowReminderState.Invalid, "Invalid stored range");
+try { BorrowReminder.Create(today.AddDays(31), today); throw new Exception("Overlong reminder accepted"); }
+catch (ArgumentOutOfRangeException) { }
+try { BorrowReminder.Create(today.AddDays(-1), today); throw new Exception("Past reminder accepted"); }
+catch (ArgumentOutOfRangeException) { }
+Console.WriteLine("All foundation, diagnostic, recovery and borrowing reminder checks passed.");
 sealed class FakeProbe : IPortProbe
 {
     public Task<PortResult> CheckAsync(IPAddress address, int port, CancellationToken cancellationToken) => Task.FromResult(new PortResult(port, Reachability.Reachable, TimeSpan.Zero));
