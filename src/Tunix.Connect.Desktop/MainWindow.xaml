@@ -11,7 +11,7 @@
       </Border>
       <StackPanel Grid.Column="1" VerticalAlignment="Center">
         <TextBlock Text="TUNIX CONNECT" FontSize="23" FontWeight="Bold"/>
-        <TextBlock Text="Irmak Edition  ·  v0.9.5 geliştirme" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+        <TextBlock Text="Irmak Edition  ·  v0.9.6 geliştirme" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
       </StackPanel>
     </Grid>
     <TabControl Grid.Row="1" x:Name="Navigation">
@@ -131,7 +131,7 @@
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Sürüm ve güncellemeler" FontWeight="SemiBold" FontSize="17"/>
-                <TextBlock Text="v0.9.5 · Geliştirme sürümü. Otomatik yükleme kapalı; doğrulanmış yayınları GitHub üzerinden incele." Style="{StaticResource SecondaryText}"/>
+                <TextBlock Text="v0.9.6 · Geliştirme sürümü. Otomatik yükleme kapalı; doğrulanmış yayınları GitHub üzerinden incele." Style="{StaticResource SecondaryText}"/>
                 <Button Content="GitHub yayınlarını aç" Click="Releases_Click"/>
               </StackPanel>
             </Border>

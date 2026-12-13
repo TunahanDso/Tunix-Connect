@@ -32,3 +32,6 @@ See [live validation](live-validation.md) for the separate controlled Windows/YT
 Worker release is hard-disabled in source and not included in public installer. Offline smoke test does not prove administrator operation.
 
 The v0.9.4 Worker offline test passed, but installed-inventory verification timed out. The v0.9.5 console probe is intended to resolve the dispatcher issue and report any actual layout mismatch; the real installation gate is not yet marked passed.
+
+## First device test gate
+After v0.9.6 native installation check and package tests pass, use the matching unsigned development package on a controlled Windows test PC, without elevating Tunix. Close CAD and existing VPNs normally, confirm YTU permits alternate clients, prepare the upstream motor from the UI, and run the credential-free engine check. Record only the resulting status, not credentials. An ordinary-user live attempt is a separate gate; stop if Windows requires elevated VPN operation, MFA is unsupported, or TLS validation fails. Do not bypass those restrictions. Worker remains disabled until a reviewed signed privileged distribution exists.

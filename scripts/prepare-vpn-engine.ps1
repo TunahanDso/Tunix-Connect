@@ -29,7 +29,7 @@ try {
         Where-Object { $_.FullName -notmatch '\\\$PLUGINSDIR\\' })
     if ($engines.Count -ne 1) { throw 'Expected exactly one OpenConnect executable.' }
     $source = $engines[0].Directory.FullName
-    foreach ($name in @('openconnect.exe','wintun.dll','vpnc-script-win.js')) {
+    foreach ($name in @('openconnect.exe','wintun.dll','vpnc-script-win.js','list-system-keys.exe')) {
         if (-not (Test-Path (Join-Path $source $name) -PathType Leaf)) { throw "Required payload missing: $name" }
     }
     # Copy only the upstream CLI, native libraries, routing script and accompanying documentation.
@@ -38,7 +38,7 @@ try {
     $payload = Join-Path $OutputDir 'engine'
     New-Item -ItemType Directory $payload | Out-Null
     $selected = @(Get-ChildItem $source -File | Where-Object {
-        $_.Name -eq 'openconnect.exe' -or $_.Extension -eq '.dll' -or
+        $_.Name -in @('openconnect.exe','list-system-keys.exe') -or $_.Extension -eq '.dll' -or
         $_.Name -eq 'vpnc-script-win.js' -or $_.Name -match '^(COPYING|LICENSE|NOTICE|README|AUTHORS|COPYRIGHT)(\..*)?$'
     })
     foreach ($file in $selected) {

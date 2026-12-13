@@ -144,7 +144,7 @@ Directory.CreateDirectory(engineDir);
 try
 {
     var inventory = new Dictionary<string,string>();
-    foreach (var name in new[] {"openconnect.exe","wintun.dll","vpnc-script-win.js"})
+    foreach (var name in new[] {"openconnect.exe","wintun.dll","vpnc-script-win.js","list-system-keys.exe"})
     {
         var content = System.Text.Encoding.UTF8.GetBytes(name);
         await File.WriteAllBytesAsync(Path.Combine(engineDir,name),content);
@@ -154,8 +154,30 @@ try
     using (var manifestStream = new MemoryStream(manifestBytes))
         Require(await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None) == inventory["openconnect.exe"], "Full payload verified");
     await File.WriteAllTextAsync(Path.Combine(engineDir,"Uninstall OpenConnect.exe"),"never executed");
+    await File.WriteAllTextAsync(Path.Combine(engineDir,"Online Documentation.url"),"never opened");
     using (var manifestStream = new MemoryStream(manifestBytes))
-        Require(await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None,true) == inventory["openconnect.exe"], "Installed layout with upstream uninstaller");
+        Require(await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None,true) == inventory["openconnect.exe"], "Observed installed layout");
+    await File.WriteAllTextAsync(Path.Combine(engineDir,"list-system-keys.exe"),"tampered helper");
+    using (var manifestStream = new MemoryStream(manifestBytes))
+    {
+        try { await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None,true); throw new Exception("Modified helper accepted"); }
+        catch (System.Security.Cryptography.CryptographicException) { }
+    }
+    await File.WriteAllBytesAsync(Path.Combine(engineDir,"list-system-keys.exe"),System.Text.Encoding.UTF8.GetBytes("list-system-keys.exe"));
+    File.Delete(Path.Combine(engineDir,"list-system-keys.exe"));
+    using (var manifestStream = new MemoryStream(manifestBytes))
+    {
+        try { await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None,true); throw new Exception("Missing helper accepted"); }
+        catch (InvalidDataException) { }
+    }
+    await File.WriteAllBytesAsync(Path.Combine(engineDir,"list-system-keys.exe"),System.Text.Encoding.UTF8.GetBytes("list-system-keys.exe"));
+    await File.WriteAllTextAsync(Path.Combine(engineDir,"other.exe"),"unexpected executable");
+    using (var manifestStream = new MemoryStream(manifestBytes))
+    {
+        try { await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None,true); throw new Exception("Unexpected executable accepted"); }
+        catch (InvalidDataException) { }
+    }
+    File.Delete(Path.Combine(engineDir,"other.exe"));
     await File.WriteAllTextAsync(Path.Combine(engineDir,"unknown.dll"),"not approved");
     using (var manifestStream = new MemoryStream(manifestBytes))
     {
@@ -164,6 +186,7 @@ try
     }
     File.Delete(Path.Combine(engineDir,"unknown.dll"));
     File.Delete(Path.Combine(engineDir,"Uninstall OpenConnect.exe"));
+    File.Delete(Path.Combine(engineDir,"Online Documentation.url"));
     await File.WriteAllTextAsync(Path.Combine(engineDir,"wintun.dll"),"tampered");
     using (var manifestStream = new MemoryStream(manifestBytes))
     {

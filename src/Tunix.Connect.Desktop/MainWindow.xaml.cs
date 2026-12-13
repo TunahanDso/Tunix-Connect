@@ -428,7 +428,8 @@ public partial class MainWindow : Window
                 "Doğrulanmış indirme", MessageBoxButton.OKCancel, MessageBoxImage.Information) == MessageBoxResult.OK, cancellation.Token);
             if (result == 0)
             {
-                await BundledEngine.VerifyAsync(CancellationToken.None);
+                using var verificationDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                await BundledEngine.VerifyAsync(verificationDeadline.Token);
                 EngineStatus.Text = "OpenConnect motoru ve dosyaları doğrulandı.";
             }
             else EngineStatus.Text = $"Kurulum tamamlanmadı (kod {result}).";
@@ -445,7 +446,7 @@ public partial class MainWindow : Window
     }
     private void SelectEngine_Click(object sender, RoutedEventArgs e)
     {
-        if (vpn.Busy) return;
+        if (vpn.Busy || vpnPreparing || engineInstalling) return;
         var dialog = new OpenFileDialog { Filter = "OpenConnect|openconnect.exe", CheckFileExists = true,
             Multiselect = false, Title = "Güvenilir OpenConnect Windows motorunu seç" };
         if (dialog.ShowDialog(this) != true) return;

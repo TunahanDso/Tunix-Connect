@@ -45,6 +45,9 @@ jobs:
           $manifest = Join-Path $env:RUNNER_TEMP 'tunix-vpn-stage\engine-manifest.json'
           dotnet run --project src/Tunix.Connect.EngineProbe -c Release -- $manifest
           if ($LASTEXITCODE -ne 0) { throw 'Installed engine inventory rejected; see diagnostic above.' }
+          # Only after all executable payloads match the pinned manifest, run an offline version probe.
+          & (Join-Path $dir 'openconnect.exe') '--version'
+          if ($LASTEXITCODE -ne 0) { throw 'Installed native engine version probe failed.' }
       - name: Upload inventory only (no third-party binary redistribution)
         uses: actions/upload-artifact@v4
         with:
