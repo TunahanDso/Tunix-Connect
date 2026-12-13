@@ -21,6 +21,7 @@ internal static class UiSmokeTest
             Require(navigation.Items.Count == 4, "Four tabs required.");
             Require(window.Width == 460 && window.Height == 630 && window.ResizeMode == ResizeMode.CanMinimize, "Compact non-maximized desktop required.");
             Require(window.FindName("VpnPassword") is null, "Desktop must not collect elevated provider credentials.");
+            Require(window.FindName("AccountStatus") is TextBlock && window.FindName("ForgetAccount") is Button, "Account preference must be visible and removable.");
             Require(window.FindName("HomeConnect") is null, "Duplicate home VPN action removed.");
             Require(window.FindName("FlowStatus") is TextBlock, "Live workflow status required.");
             Require(window.FindName("VpnDisconnect") is Button stop && !stop.IsEnabled, "No active provider initially.");
