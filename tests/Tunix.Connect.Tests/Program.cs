@@ -66,6 +66,9 @@ try
     var desktop = await VpnLaunchPlan.CreateDesktopAsync(executable, digest, true, "test-user", CancellationToken.None);
     Require(desktop.ArgumentList.SequenceEqual(new[] { "--non-inter", "--passwd-on-stdin", "--user=test-user", "--protocol=fortinet", "--reconnect-timeout=120", "https://vpn.yildiz.edu.tr:443/" }), "Restricted desktop arguments");
     Require(desktop.RedirectStandardInput && desktop.RedirectStandardOutput && desktop.RedirectStandardError && !desktop.UseShellExecute && !desktop.CreateNoWindow, "Pipe-based input and private console support");
+    var worker = await VpnLaunchPlan.CreateWorkerAsync(executable, digest, true, "test-user", CancellationToken.None);
+    Require(worker.ArgumentList.SequenceEqual(new[] { "--non-inter", "--passwd-on-stdin", "--user=test-user", "--protocol=fortinet", "--no-dtls", "https://vpn.yildiz.edu.tr:443/" }), "Worker uses fixed HTTPS-only profile without fresh login retry");
+    Require(worker.RedirectStandardInput && !worker.UseShellExecute, "Worker sends password only through stdin");
     bool invalidUserRejected = false;
     try { await VpnLaunchPlan.CreateDesktopAsync(executable, digest, true, "a\nb", CancellationToken.None); }
     catch (ArgumentException) { invalidUserRejected = true; }
