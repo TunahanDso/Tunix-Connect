@@ -1,0 +1,25 @@
+<Window x:Class="Tunix.Connect.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Tunix Connect · Irmak Edition" Width="530" Height="740" MinWidth="390" MinHeight="490" Background="#10151E" Foreground="#E8EDF5" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="26">
+      <TextBlock Text="TUNIX CONNECT" FontSize="27" FontWeight="Bold"/>
+      <TextBlock Text="Irmak Edition · 0.1.0 geliştirme" Foreground="#9BAAC0" Margin="0,0,0,18"/>
+      <Border CornerRadius="16" Background="#182432" Padding="20">
+        <StackPanel>
+          <TextBlock x:Name="Status" Text="Bağlantı kontrol ediliyor" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
+          <TextBlock x:Name="Detail" Text="Henüz ölçüm yok." Foreground="#AAB8CC" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8"/>
+          <TextBlock Text="25734@10.250.255.10" FontFamily="Consolas" HorizontalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+      <TextBlock x:Name="Manager" Text="Ana lisans portu: —" Margin="0,14,0,4"/>
+      <TextBlock x:Name="Vendor" Text="İkinci lisans portu: —" Margin="0,4"/>
+      <TextBlock x:Name="Checked" Foreground="#9BAAC0" Margin="0,4"/>
+      <TextBlock x:Name="Warning" Foreground="#FFD18A" TextWrapping="Wrap" Margin="0,8"/>
+      <Button x:Name="Launch" Content="SOLIDWORKS'ü başlat" Background="#3976E8" IsEnabled="False" Click="Launch_Click"/>
+      <Button Content="Lisans ödünç al / iade et" Click="Borrow_Click"/>
+      <Button Content="FortiClient VPN'i aç" Click="Vpn_Click"/>
+      <Button Content="Bağlantıyı yeniden kontrol et" Click="Refresh_Click"/>
+      <TextBlock Text="Ödünç alma resmi lisans yöneticisinden yapılır. Bu sürüm ödünç lisansı otomatik doğrulamaz; çevrimdışı başlatma için normal SOLIDWORKS kısayolunu kullan." Foreground="#AAB8CC" TextWrapping="Wrap" Margin="0,12"/>
+      <TextBlock Text="Designed by Tunahan · Made for Irmak ♡" Foreground="#E7A5B9" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

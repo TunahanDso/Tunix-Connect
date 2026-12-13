@@ -1,0 +1,20 @@
+# Architecture and trust boundaries
+
+## Implemented foundation
+Core: injectable TCP probe, parallel checks, bounded failure state. Desktop: dark WPF UI, 15-second monitoring while open, user-controlled official application launch, save warning and official borrowing entry. No credentials or network settings are changed.
+
+## Target modules
+- VPN: separately verified OpenConnect integration; Fortinet support experimental. Require university authorization, official host/profile, signed upstream binaries, OS certificate verification, MFA compliance, route lifecycle tests and dependency licensing review.
+- Network: inspect effective route, interface, suspend/resume and internet health. No speculative route injection. Restore only own changes.
+- Recovery: distinguish transport vs license failures, bounded exponential backoff, user cancellation, no authentication retry loops. Require actual evidence before declaring recovery.
+- Licensing: TCP health is not checkout. Borrow/return through documented vendor tooling only. Track confirmed product, machine, user and expiration when a supported interface exists; do not invent a license API or emulate a server. Offline launch only with verified state or official application workflow.
+- Service: least-privilege Windows background service; authenticated local IPC; explicit elevation for driver changes. No UI or credentials in service logs.
+- Security: Windows Credential Manager / DPAPI user scope, opt-in storage, no secret command-line arguments, plaintext logs or certificate bypass.
+- Desktop: accessible Turkish UI, system tray, clear state and save guidance; never kill CAD or simulate saves.
+- Installer/updates: signed MSI, signed artifacts and manifests, rollback, pinned dependencies and SBOM.
+
+References:
+- https://bidb.yildiz.edu.tr/vpn-baglanti-rehberi/
+- https://www.infradead.org/openconnect/fortinet.html
+- https://help.solidworks.com/2024/english/SolidWorks/Install_Guide/t_borrowing_snl_licenses.htm
+- https://help.solidworks.com/2024/english/SolidWorks/install_guide/t_returning_borrowed_snl_licenses.htm
