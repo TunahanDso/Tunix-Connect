@@ -21,13 +21,14 @@ internal static class UiSmokeTest
             Require(navigation.Items.Count == 4, "Four tabs required.");
             Require(window.Width == 460 && window.Height == 630 && window.ResizeMode == ResizeMode.CanMinimize, "Compact non-maximized desktop required.");
             Require(window.FindName("VpnPassword") is null, "Desktop must not collect elevated provider credentials.");
-            Require(window.FindName("HomeConnect") is Button, "Home connection action required.");
+            Require(window.FindName("HomeConnect") is null, "Duplicate home VPN action removed.");
+            Require(window.FindName("FlowStatus") is TextBlock, "Live workflow status required.");
             Require(window.FindName("VpnDisconnect") is Button stop && !stop.IsEnabled, "No active provider initially.");
             Require(window.FindName("BorrowAction") is Button && window.FindName("ReturnAction") is Button, "Separate official borrow/return actions required.");
             Require(window.FindName("LicenseSource") is TextBlock, "Read-only source evidence required.");
             Require(window.FindName("CopyEndpoint") is Button && window.FindName("ConfigureUniversity") is Button, "Official first-time setup actions required.");
             var launch = window.FindName("Launch") as Button;
-            Require(launch is not null && !launch.IsEnabled, "Unverified online launch must be disabled.");
+            Require(launch is not null && !launch.IsEnabled && (string)launch.Content == "Çalışmaya başla", "Single guided start action required.");
             foreach (var light in new[] { false, true })
             {
                 ThemeManager.Apply(light);
