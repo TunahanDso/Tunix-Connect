@@ -25,7 +25,7 @@ internal sealed class ElevatedVpnSession
         try { return processes.Length != 0; }
         finally { foreach (var p in processes) p.Dispose(); }
     }
-    public async Task<int?> RunAsync(bool authorized, Action launched, CancellationToken token)
+    public async Task<int?> RunAsync(bool authorized, Action launched, CancellationToken token, string? username = null)
     {
         if (Busy) throw new InvalidOperationException("VPN already active.");
         if (!authorized) throw new UnauthorizedAccessException("University authorization required.");
@@ -35,7 +35,7 @@ internal sealed class ElevatedVpnSession
         {
             var engine = await BundledEngine.VerifyInstalledAsync(token);
             ProtectedEnginePath.Verify(engine.Path);
-            var plan = await VpnLaunchPlan.CreateElevatedInteractiveAsync(engine.Path, engine.Digest, authorized, token);
+            var plan = await VpnLaunchPlan.CreateElevatedInteractiveAsync(engine.Path, engine.Digest, authorized, token, username);
             ProtectedEnginePath.Verify(engine.Path);
             token.ThrowIfCancellationRequested();
             if (OtherEngineRunning()) throw new InvalidOperationException("Another OpenConnect session is running.");
