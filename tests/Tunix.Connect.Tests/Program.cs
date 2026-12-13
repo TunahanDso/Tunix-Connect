@@ -44,7 +44,25 @@ try
     Require(!plan.UseShellExecute && !plan.RedirectStandardInput, "Interactive credentials, no shell");
 }
 finally { Directory.Delete(temp, true); }
-Console.WriteLine("All foundation and diagnostic checks passed.");
+var recovery = new RecoveryPolicy();
+var generation = recovery.Generation;
+foreach (var expected in new[] { 3, 6, 12, 24, 48, 60, 60 })
+{
+    Require(recovery.Observe(generation, false), "Current generation accepted");
+    Require(recovery.Current.NextCheck == TimeSpan.FromSeconds(expected), "Bounded backoff");
+}
+Require(recovery.Current.SaveWarning && recovery.Current.Phase == RecoveryPhase.AttentionRequired, "Persistent outage");
+var newGeneration = recovery.Invalidate();
+Require(!recovery.Observe(generation, true), "Reject stale success after network change");
+Require(recovery.Current.SaveWarning, "Retain warning during network change");
+Require(recovery.Observe(newGeneration, true), "Accept fresh measurement");
+Require(recovery.Current.Phase == RecoveryPhase.Healthy && !recovery.Current.SaveWarning, "Fresh success clears warning");
+Require(recovery.Current.NextCheck == TimeSpan.FromSeconds(15), "Normal cadence");
+var sleeping = recovery.Invalidate(true);
+Require(!recovery.Observe(sleeping, true) && recovery.Current.Phase == RecoveryPhase.Suspended, "Suspend rejects measurements");
+var resumed = recovery.Invalidate();
+Require(!recovery.Observe(sleeping, true) && recovery.Observe(resumed, true), "Resume needs fresh generation");
+Console.WriteLine("All foundation, diagnostic and recovery policy checks passed.");
 sealed class FakeProbe : IPortProbe
 {
     public Task<PortResult> CheckAsync(IPAddress address, int port, CancellationToken cancellationToken) => Task.FromResult(new PortResult(port, Reachability.Reachable, TimeSpan.Zero));

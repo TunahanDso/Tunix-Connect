@@ -4,7 +4,7 @@ Engineering without interruptions. Designed by Tunahan · Made for Irmak ♡
 
 Windows x64 companion for authorized university VPN and SOLIDWORKS network licensing.
 
-**0.2.0 development — not an end-user release.** Adds VPN gateway diagnostics, recovery advice, an isolated experimental OpenConnect lab with an authorization and executable digest gate, and Windows CI. The desktop still uses the existing authorized VPN. Actual independent VPN connectivity, automatic reconnect, service, vault, verified borrowing state, installer and signed updates remain unverified or unimplemented. See [VPN lab](docs/vpn-lab.md).
+**0.3.0 development — not an end-user release.** Adds adaptive automatic remeasurement, cancellation of stale observations, Windows network change and sleep/resume handling, and recovery policy tests. This is monitoring recovery, not VPN session recreation. Adds VPN gateway diagnostics, recovery advice, an isolated experimental OpenConnect lab with an authorization and executable digest gate, and Windows CI. The desktop still uses the existing authorized VPN. Actual independent VPN connectivity, automatic reconnect, service, vault, verified borrowing state, installer and signed updates remain unverified or unimplemented. See [VPN lab](docs/vpn-lab.md).
 
 ## Build on Windows
 Install the .NET 10 SDK, then:
