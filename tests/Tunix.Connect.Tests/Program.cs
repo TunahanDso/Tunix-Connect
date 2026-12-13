@@ -46,6 +46,14 @@ try
     var plan = await VpnLaunchPlan.CreateAsync(executable, digest, true, CancellationToken.None);
     Require(plan.ArgumentList.SequenceEqual(new[] { "--protocol=fortinet", "--reconnect-timeout=120", "https://vpn.yildiz.edu.tr:443/" }), "Fixed official endpoint, protocol and bounded native reconnect");
     Require(!plan.UseShellExecute && !plan.RedirectStandardInput, "Interactive credentials, no shell");
+    var elevated = await VpnLaunchPlan.CreateElevatedInteractiveAsync(executable, digest, true, CancellationToken.None);
+    Require(elevated.UseShellExecute && elevated.Verb == "runas", "Explicit Windows UAC for upstream engine");
+    Require(elevated.ArgumentList.SequenceEqual(new[] {"--protocol=fortinet","--no-dtls","https://vpn.yildiz.edu.tr:443/"}), "Exact live-tested profile, no credentials or TLS override");
+    Require(!elevated.RedirectStandardInput && !elevated.RedirectStandardOutput && !elevated.RedirectStandardError, "Upstream owns interactive authentication");
+    bool elevatedDenied = false;
+    try { await VpnLaunchPlan.CreateElevatedInteractiveAsync(executable, digest, false, CancellationToken.None); }
+    catch (InvalidOperationException) { elevatedDenied = true; }
+    Require(elevatedDenied, "Authorization required for elevated plan");
     var desktop = await VpnLaunchPlan.CreateDesktopAsync(executable, digest, true, "test-user", CancellationToken.None);
     Require(desktop.ArgumentList.SequenceEqual(new[] { "--non-inter", "--passwd-on-stdin", "--user=test-user", "--protocol=fortinet", "--reconnect-timeout=120", "https://vpn.yildiz.edu.tr:443/" }), "Restricted desktop arguments");
     Require(desktop.RedirectStandardInput && desktop.RedirectStandardOutput && desktop.RedirectStandardError && !desktop.UseShellExecute && !desktop.CreateNoWindow, "Pipe-based input and private console support");

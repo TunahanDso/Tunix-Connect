@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['vendor/openconnect-lock.json','scripts/prepare-vpn-engine.ps1','.github/workflows/native-engine-check.yml','src/Tunix.Connect.Core/EngineInventory.cs','src/Tunix.Connect.Desktop/BundledEngine.cs','src/Tunix.Connect.VpnWorker/**','src/Tunix.Connect.EngineProbe/**']
+    paths: ['vendor/openconnect-lock.json','scripts/prepare-vpn-engine.ps1','.github/workflows/native-engine-check.yml','src/Tunix.Connect.Core/EngineInventory.cs','src/Tunix.Connect.Desktop/BundledEngine.cs','src/Tunix.Connect.VpnWorker/**','src/Tunix.Connect.EngineProbe/**','src/Tunix.Connect.Desktop/ProtectedEnginePath.cs']
 permissions:
   contents: read
 jobs:

@@ -3,5 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../Tunix.Connect.Core/Tunix.Connect.Core.csproj"/>
     <Compile Include="../Tunix.Connect.VpnWorker/InstallProbe.cs" Link="InstallProbe.cs"/>
+    <Compile Include="../Tunix.Connect.Desktop/ProtectedEnginePath.cs" Link="ProtectedEnginePath.cs"/>
   </ItemGroup>
 </Project>

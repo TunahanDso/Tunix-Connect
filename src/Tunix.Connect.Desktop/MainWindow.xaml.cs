@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private bool preferencesLoaded;
     private readonly ElevatedVpnSession vpn = new();
     private bool vpnExitRequested, vpnPreparing, engineInstalling;
-    private CancellationTokenSource? engineSetupCancellation;
+    private CancellationTokenSource? engineSetupCancellation, vpnLaunchCancellation;
 
     public MainWindow()
     {
@@ -47,6 +47,7 @@ public partial class MainWindow : Window
             EngineStatus.Text = File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")) ? "OpenConnect 9.21 bulundu · bağlantı öncesi bütünlük doğrulanır." : "OpenConnect motoru henüz kurulmadı.";
             EngineSetupButton.Visibility = Visibility.Visible;
             EngineCheck.Visibility = Visibility.Visible;
+            EngineTools.IsExpanded = !File.Exists(Path.Combine(BundledEngine.InstalledDirectory,"openconnect.exe"));
 
         }
         try { tray = new TrayAgent(() => Post(ShowFromTray), () => Post(() => Refresh_Click(this, new RoutedEventArgs())), () => Post(ExitApplication)); }
@@ -91,6 +92,7 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             vpnExitRequested = true;
+            if (vpnPreparing) vpnLaunchCancellation?.Cancel();
             VpnState.Text = "VPN penceresinde Ctrl+C ile oturumu normal kapat.";
             ShowFromTray();
             Navigation.SelectedIndex = 1;
@@ -450,7 +452,7 @@ public partial class MainWindow : Window
         EngineSetupButton.IsEnabled = !busy && !engineInstalling;
         EngineCheck.IsEnabled = !busy && !engineInstalling;
         AuthorizedVpn.IsEnabled = !busy;
-        VpnDisconnect.IsEnabled = busy && vpn.Running;
+        VpnDisconnect.IsEnabled = busy && vpn.Busy && !vpnPreparing;
         HomeConnect.IsEnabled = !busy;
     }
     private void HomeConnect_Click(object sender, RoutedEventArgs e) => Navigation.SelectedIndex = 1;
@@ -476,6 +478,7 @@ public partial class MainWindow : Window
         try
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            vpnLaunchCancellation = deadline;
             var code = await vpn.RunAsync(true, () =>
             {
                 vpnPreparing = false;
@@ -485,11 +488,13 @@ public partial class MainWindow : Window
             }, deadline.Token);
             VpnState.Text = code is int result ? $"Motor kapandı (kod {result})." : "Motor artık çalışmıyor; çıkış kodu okunamadı.";
         }
+        catch (OperationCanceledException) { VpnState.Text = "VPN hazırlığı iptal edildi veya zaman aşımına uğradı."; }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { VpnState.Text = "Windows yönetici onayı iptal edildi."; }
         catch (UnauthorizedAccessException) { VpnState.Text = "Motor dizini veya dosya yetkileri güvenli değil. Bağlantı engellendi."; }
         catch (Exception) { VpnState.Text = "VPN başlatılamadı. Motor doğrulamasını ve Windows onayını kontrol et."; }
         finally
         {
+            vpnLaunchCancellation = null;
             vpnPreparing = false;
             if (!closed)
             {

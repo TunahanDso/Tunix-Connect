@@ -60,7 +60,7 @@
                 <Button x:Name="VpnConnect" Content="VPN'e bağlan" Background="{DynamicResource PrimaryBrush}" Click="VpnConnect_Click"/>
                 <Button x:Name="VpnDisconnect" Content="Bağlantıyı kesme" IsEnabled="False" Click="VpnDisconnect_Click"/>
                 <TextBlock x:Name="VpnState" Text="Giriş, Windows onayından sonra motor penceresinde." Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
-                <Expander Header="Motor kurulumu ve teşhis" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0">
+                <Expander x:Name="EngineTools" Header="Motor kurulumu ve teşhis" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0">
                   <StackPanel>
                     <Button x:Name="EngineSetupButton" Content="VPN motorunu hazırla" Click="EngineSetup_Click" Visibility="Collapsed"/>
                     <Button x:Name="EngineCheck" Content="Motoru doğrula" Click="EngineCheck_Click" Visibility="Collapsed"/>
