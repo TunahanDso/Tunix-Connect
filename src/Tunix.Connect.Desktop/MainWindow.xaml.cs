@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private bool started, closed, suspended, pending, ready, allowExit, hideNoticeShown;
     private TrayAgent? tray;
     private readonly NoticePolicy notices = new();
+    private UiPreferences preferences = new();
+    private bool preferencesLoaded;
 
     public MainWindow()
     {
@@ -36,6 +38,7 @@ public partial class MainWindow : Window
     {
         if (started || closed) return;
         started = true;
+        LoadPreferences();
         try { tray = new TrayAgent(() => Post(ShowFromTray), () => Post(() => Refresh_Click(this, new RoutedEventArgs())), () => Post(ExitApplication)); }
         catch (Exception) { tray = null; }
         LoadBorrowReminder();
@@ -44,6 +47,24 @@ public partial class MainWindow : Window
         NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
         SystemEvents.PowerModeChanged += PowerChanged;
         Invalidate();
+    }
+    private void LoadPreferences()
+    {
+        try { preferences = UiPreferencesStore.Read(); }
+        catch (Exception) { PreferencesStatus.Text = "Ayar dosyası okunamadı; varsayılanlar kullanılıyor."; }
+        ThemeChoice.SelectedIndex = preferences.LightTheme ? 1 : 0;
+        NetworkNotices.IsChecked = preferences.NetworkNotifications;
+        BorrowNotices.IsChecked = preferences.BorrowNotifications;
+        ThemeManager.Apply(preferences.LightTheme);
+        preferencesLoaded = true;
+    }
+    private void Preferences_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!preferencesLoaded) return;
+        preferences = new(ThemeChoice.SelectedIndex == 1, NetworkNotices.IsChecked == true, BorrowNotices.IsChecked == true);
+        ThemeManager.Apply(preferences.LightTheme);
+        try { UiPreferencesStore.Write(preferences); PreferencesStatus.Text = "Ayarlar kaydedildi."; }
+        catch (Exception) { PreferencesStatus.Text = "Ayarlar bu oturumda geçerli; diske kaydedilemedi."; }
     }
     public void AllowExit() => allowExit = true;
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -122,7 +143,7 @@ public partial class MainWindow : Window
         activeCheck?.Cancel();
         Status.Text = suspended ? "Uyku modu" : "Bağlantı yeniden değerlendiriliyor";
         tray?.SetStatus(suspended ? "Tunix Connect · Uyku modu" : "Tunix Connect · Kontrol ediliyor");
-        Status.Foreground = new SolidColorBrush(Color.FromRgb(170,184,204));
+        Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedBrush");
         Detail.Text = suspended ? "Uyandıktan sonra otomatik kontrol yapılacak." : "Önceki ölçümler artık geçerli değil.";
         Manager.Text = "Ana lisans portu (25734): —";
         Vendor.Text = "İkinci lisans portu (25735): —";
@@ -183,6 +204,7 @@ public partial class MainWindow : Window
             // Do not carry forward a previous successful reading.
             ready = false;
             Status.Text = "Ölçüm tamamlanamadı";
+            Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "WarningBrush");
             tray?.SetStatus("Tunix Connect · Ölçüm tamamlanamadı");
             Detail.Text = "Ağ durumu doğrulanamadı; yeniden kontrol edilecek.";
             Manager.Text = "Ana lisans portu (25734): —";
@@ -207,7 +229,7 @@ public partial class MainWindow : Window
     private void RenderHealth(LicenseHealth health)
     {
         Status.Text = health.NetworkReady ? "Ağ bağlantısı hazır" : "Lisans ağına erişim eksik";
-        Status.Foreground = new SolidColorBrush(health.NetworkReady ? Color.FromRgb(81,229,168) : Color.FromRgb(255,209,138));
+        Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, health.NetworkReady ? "SuccessBrush" : "WarningBrush");
         Detail.Text = health.NetworkReady ? "İki TCP portu erişilebilir. Lisans alımı SOLIDWORKS tarafından doğrulanır." : "VPN ağ geçidi kontrol ediliyor.";
         Manager.Text = $"Ana lisans portu (25734): {Describe(health.Manager)}";
         Vendor.Text = $"İkinci lisans portu (25735): {Describe(health.Vendor)}";
@@ -215,9 +237,9 @@ public partial class MainWindow : Window
         var state = policy.Current;
         tray?.SetStatus(health.NetworkReady ? "Tunix Connect · Ağ hazır" : "Tunix Connect · Ağ erişimi eksik");
         var notice = notices.ObserveNetwork(health.NetworkReady, state.SaveWarning);
-        if (notice == NetworkNotice.Outage)
+        if (preferences.NetworkNotifications && notice == NetworkNotice.Outage)
             tray?.Notify("Lisans ağına erişim kesildi", "SOLIDWORKS açıksa çalışmalarını mümkünse kaydet. Bağlantı yeniden ölçülüyor.", true);
-        else if (notice == NetworkNotice.Restored)
+        else if (preferences.NetworkNotifications && notice == NetworkNotice.Restored)
             tray?.Notify("Ağ erişimi geri geldi", "Lisans portları yeniden erişilebilir. Gerçek lisans durumunu SOLIDWORKS doğrular.");
         Recovery.Text = state.Phase switch
         {
@@ -268,7 +290,7 @@ public partial class MainWindow : Window
             var reminder = borrowStore.Read();
             var status = reminder?.Evaluate(Today) ?? BorrowReminderState.None;
             var date = reminder?.ReturnDate.ToString("dd.MM.yyyy");
-            if (notices.ShouldNotifyBorrow(reminder, Today))
+            if (notices.ShouldNotifyBorrow(reminder, Today) && preferences.BorrowNotifications)
                 tray?.Notify("Lisans iade tarihi hatırlatıcısı", $"Bildirilen tarih: {date}. Resmi lisans durumunu kontrol et.", true);
             BorrowStatus.Text = status switch
             {
@@ -278,13 +300,13 @@ public partial class MainWindow : Window
                 BorrowReminderState.Expired => $"Bildirilen iade tarihi geçti ({date}). Resmi yöneticiyi kontrol et.",
                 _ => "Tarih kaydı geçersiz; resmi yöneticiyi kontrol et."
             };
-            BorrowStatus.Foreground = new SolidColorBrush(status is BorrowReminderState.DueSoon or BorrowReminderState.Expired or BorrowReminderState.Invalid
-                ? Color.FromRgb(255,209,138) : Color.FromRgb(170,184,204));
+            BorrowStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,
+                status is BorrowReminderState.DueSoon or BorrowReminderState.Expired or BorrowReminderState.Invalid ? "WarningBrush" : "MutedBrush");
         }
         catch (Exception)
         {
             BorrowStatus.Text = "Hatırlatıcı okunamadı. Resmi lisans durumunu kontrol et.";
-            BorrowStatus.Foreground = new SolidColorBrush(Color.FromRgb(255,209,138));
+            BorrowStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "WarningBrush");
         }
     }
     private void RecordBorrow_Click(object sender, RoutedEventArgs e)

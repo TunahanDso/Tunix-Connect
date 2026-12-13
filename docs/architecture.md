@@ -27,3 +27,6 @@ The existing WPF monitor remains alive when hidden in the tray. No elevation, se
 
 ## v0.6 diagnostics
 The manual diagnostics dialog queries the OS-selected IPv4 interface, uses adapter metadata only for a heuristic label, checks DNS and gateway TCP, classifies SNL registry values without exposing raw data, and samples both license ports. The report is generated locally and copied only by explicit user action. No registry writes, routing changes, telemetry or automatic repair. The result is a short snapshot, not proof of tunnel identity or license checkout.
+
+## v0.7 desktop
+Four tabs keep online/offline launch prominent and move connection, borrowing and preferences into separate views. The existing monitor and actions are reused; theme brushes are dynamic resources. User preferences are stored separately from borrowing reminders and contain only theme and two notification switches. Turning off notifications does not stop checks or hide in-app warnings. The DPI manifest requests PerMonitorV2 and asInvoker; scaling and accessibility require actual Windows validation.
