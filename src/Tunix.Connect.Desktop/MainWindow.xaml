@@ -91,6 +91,14 @@
                 <TextBlock x:Name="LocalLicense" Style="{StaticResource SecondaryText}"/>
                 <Button Content="Lisans kaynağını kontrol et" Click="LicenseSource_Click"/>
                 <Button Content="Resmi lisans istemcisini aç" Click="LicenseClient_Click"/>
+                <Expander Header="YTÜ lisansını ilk kez ayarla" Foreground="{DynamicResource TextBrush}" Margin="0,6">
+                  <StackPanel>
+                    <TextBlock Text="25734@10.250.255.10" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,6"/>
+                    <Button x:Name="CopyEndpoint" Content="YTÜ adresini kopyala" Click="CopyUniversityEndpoint_Click"/>
+                    <Button x:Name="ConfigureUniversity" Content="Resmi kurulum adımlarını aç" Click="ConfigureUniversity_Click"/>
+                  </StackPanel>
+                </Expander>
+                <TextBlock x:Name="LicenseGuide" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
                 <TextBlock Text="Ödünç lisans" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,0"/>
                 <TextBlock x:Name="BorrowStatus" Text="Hatırlatıcı yükleniyor." Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
                 <Button x:Name="BorrowAction" Content="Lisans ödünç al" Background="{DynamicResource PrimaryBrush}" Click="Borrow_Click"/>

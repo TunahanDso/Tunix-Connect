@@ -25,6 +25,7 @@ internal static class UiSmokeTest
             Require(window.FindName("VpnDisconnect") is Button stop && !stop.IsEnabled, "No active provider initially.");
             Require(window.FindName("BorrowAction") is Button && window.FindName("ReturnAction") is Button, "Separate official borrow/return actions required.");
             Require(window.FindName("LicenseSource") is TextBlock, "Read-only source evidence required.");
+            Require(window.FindName("CopyEndpoint") is Button && window.FindName("ConfigureUniversity") is Button, "Official first-time setup actions required.");
             var launch = window.FindName("Launch") as Button;
             Require(launch is not null && !launch.IsEnabled, "Unverified online launch must be disabled.");
             foreach (var light in new[] { false, true })

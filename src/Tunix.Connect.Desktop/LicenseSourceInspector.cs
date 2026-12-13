@@ -23,7 +23,12 @@ internal static class LicenseSourceInspector
     }
     public static (LicenseSourceKind Sources, bool? LocalListener) Inspect()
     {
-        var kinds=LicenseSourceEvidence.Classify(Environment.GetEnvironmentVariable("SW_D_LICENSE_FILE"));
+        var kinds=LicenseSourceKind.None;
+        foreach(var target in new[]{EnvironmentVariableTarget.Process,EnvironmentVariableTarget.User,EnvironmentVariableTarget.Machine})
+        {
+            try { kinds |= LicenseSourceEvidence.Classify(Environment.GetEnvironmentVariable("SW_D_LICENSE_FILE",target)); }
+            catch(Exception) { kinds |= LicenseSourceKind.Unreadable; }
+        }
         foreach(var hive in new[]{RegistryHive.CurrentUser,RegistryHive.LocalMachine})
             foreach(var view in new[]{RegistryView.Registry32,RegistryView.Registry64}) kinds |= Read(hive,view);
         bool? listening=null;

@@ -209,6 +209,10 @@ Require(LicenseSourceEvidence.Classify("25734@127.0.0.1;25734@10.250.255.10") ==
 Require(LicenseSourceEvidence.Classify("25734@[::1]") == LicenseSourceKind.Local,"IPv6 loopback");
 Require(LicenseSourceEvidence.Classify("25734@10.250.255.100") == LicenseSourceKind.Other,"No substring match");
 Require(LicenseSourceEvidence.Classify("C:\\license.lic") == LicenseSourceKind.Other,"File source not assumed valid");
+Require(LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceKind.University),"University-only source evidence");
+Require(!LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceKind.University|LicenseSourceKind.Unreadable),"Unreadable source needs official verification");
+Require(!LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceKind.University|LicenseSourceKind.Local),"Mixed source needs official verification");
+Require(!LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceKind.None),"Absent source needs official verification");
 Console.WriteLine("All core checks passed.");
 sealed class FakeProbe : IPortProbe
 {

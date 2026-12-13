@@ -6,6 +6,10 @@ public enum LicenseSourceKind { None=0, University=1, Local=2, Other=4, Unreadab
 // Configured endpoints, NOT the source of an actual checkout.
 public static class LicenseSourceEvidence
 {
+    public const string UniversityEndpoint = "25734@10.250.255.10";
+    // A conservative preflight, not proof of vendor checkout.
+    public static bool HasOnlyUniversityEvidence(LicenseSourceKind sources) =>
+        sources == LicenseSourceKind.University;
     public static LicenseSourceKind Classify(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return LicenseSourceKind.None;

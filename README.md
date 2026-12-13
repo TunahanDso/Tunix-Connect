@@ -19,3 +19,5 @@ See [architecture](docs/architecture.md) and [acceptance gates](docs/acceptance.
 
 ## Authorized VPN interoperability
 The separate lab requests a bounded 120-second native OpenConnect reconnect window, subject to server policy. It does not create fresh sessions automatically and the desktop now has a separate experimental basic-password flow; neither is a validated production replacement. See [live validation](docs/live-validation.md).
+
+The 1.0.0 candidate includes a first-use YTU license configuration guide, clipboard copy of the official endpoint and conservative read-only source preflight; no license configuration edits or automatic borrowing. Motor reinstallation is blocked while OpenConnect is running.

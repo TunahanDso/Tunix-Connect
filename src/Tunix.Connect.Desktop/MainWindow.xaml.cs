@@ -391,6 +391,23 @@ public partial class MainWindow : Window
         };
     }
     private void LicenseSource_Click(object sender, RoutedEventArgs e) => RefreshLicenseSource();
+    private void CopyUniversityEndpoint_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(LicenseSourceEvidence.UniversityEndpoint);
+            LicenseGuide.Text = "YTÜ adresi kopyalandı. Resmi istemcide Server List bölümünü kontrol et.";
+        }
+        catch(Exception) { LicenseGuide.Text = "Pano kullanılamadı; yukarıdaki YTÜ adresini elle kullanabilirsin."; }
+    }
+    private void ConfigureUniversity_Click(object sender, RoutedEventArgs e)
+    {
+        if (closed || suspended) return;
+        if (CadRunning()) { MessageBox.Show("Önce çalışmalarını kaydedip SOLIDWORKS'ü kapat."); return; }
+        if (MessageBox.Show("YTÜ'nün verdiği resmi ağ lisansını kullanmak için Server List bölümünde 25734@10.250.255.10 adresini doğrula; eksikse ve YTÜ bu ayarı yetkilendirdiyse Add ile ekle. Mevcut diğer sunucuları kendiliğinden silme. Sonra License Usage bölümünden YTÜ sunucusunu ve ürününü seçerek kontrol et. Tunix hiçbir lisans ayarını değiştirmez.", "YTÜ lisans kurulumu", MessageBoxButton.OKCancel, MessageBoxImage.Information)!=MessageBoxResult.OK) return;
+        try { OfficialLicenseClient.Open(this); }
+        catch(Exception) { MessageBox.Show("Resmi istemciyi Başlat menüsünden aç."); }
+    }
     private void LicenseClient_Click(object sender, RoutedEventArgs e)
     {
         try { OfficialLicenseClient.Open(this); }
@@ -426,15 +443,14 @@ public partial class MainWindow : Window
             }
             RefreshLicenseSource();
             var evidence=LicenseSourceInspector.Inspect();
-            if(!evidence.Sources.HasFlag(LicenseSourceKind.University) ||
-               evidence.Sources.HasFlag(LicenseSourceKind.Local) ||
-               evidence.Sources.HasFlag(LicenseSourceKind.Other))
+            if(!LicenseSourceEvidence.HasOnlyUniversityEvidence(evidence.Sources))
             {
                 MessageBox.Show("YTÜ lisans kaynağı kesin değil veya birden fazla kaynak tanımlı. Resmi istemcinin Server List sekmesinden yetkili YTÜ sunucusunu doğrula. Tunix mevcut ayarları değiştirmez.");
                 OfficialLicenseClient.Open(this);
                 return;
             }
             if(CadRunning()) { MessageBox.Show("SOLIDWORKS çalışıyor. Önce normal şekilde kapat."); return; }
+            LicenseGuide.Text = returning ? "Resmi istemcide iade sonucunu doğrula." : "Resmi istemcide ödünç ürün ve iade tarihini doğrula.";
             string guide=returning
                 ? "License Borrowing sekmesinde ödünç ürünü seç, Return ve Refresh ile iade sonucunu doğrula. Sonra Tunix hatırlatıcısını kaldır."
                 : "License Borrowing sekmesinde izin verilen ürünü ve tarihi seç, Borrow ve Refresh ile sonucu doğrula. Sonra Tunix'e resmi iade tarihini kaydet.";
@@ -476,6 +492,11 @@ public partial class MainWindow : Window
     private async void EngineSetup_Click(object sender, RoutedEventArgs e)
     {
         if (!BundledEngine.Available || vpn.Busy || vpnPreparing || engineInstalling || closed) return;
+        if (ElevatedVpnSession.OtherEngineRunning())
+        {
+            EngineStatus.Text = "Motor çalışıyor. Kurulumdan önce mevcut VPN oturumunu normal kapat.";
+            return;
+        }
         if (AuthorizedVpn.IsChecked != true)
         {
             EngineStatus.Text = "Önce üniversitenin alternatif istemci iznini doğrula.";
@@ -496,8 +517,9 @@ public partial class MainWindow : Window
             if (result == 0)
             {
                 using var verificationDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                await BundledEngine.VerifyInstalledAsync(verificationDeadline.Token);
-                EngineStatus.Text = "OpenConnect motoru ve dosyaları doğrulandı.";
+                var installed = await BundledEngine.VerifyInstalledAsync(verificationDeadline.Token);
+                ProtectedEnginePath.Verify(installed.Path);
+                EngineStatus.Text = "Motor ve kurulum yetkileri doğrulandı.";
             }
             else EngineStatus.Text = $"Kurulum tamamlanmadı (kod {result}).";
         }
