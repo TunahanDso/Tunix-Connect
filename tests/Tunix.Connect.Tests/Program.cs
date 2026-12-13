@@ -35,10 +35,14 @@ try
     var executable = Path.Combine(temp, "openconnect.exe");
     await File.WriteAllTextAsync(executable, "test fixture, never executed");
     var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(executable)));
-    try { await VpnLaunchPlan.CreateAsync(executable, digest, false, CancellationToken.None); throw new Exception("Missing authorization gate"); }
-    catch (InvalidOperationException) { }
-    try { await VpnLaunchPlan.CreateAsync(executable, new string('0', 64), true, CancellationToken.None); throw new Exception("Missing digest gate"); }
-    catch (InvalidOperationException) { }
+    bool authorizationRejected = false;
+    try { await VpnLaunchPlan.CreateAsync(executable, digest, false, CancellationToken.None); }
+    catch (InvalidOperationException) { authorizationRejected = true; }
+    Require(authorizationRejected, "Missing authorization gate");
+    bool digestRejected = false;
+    try { await VpnLaunchPlan.CreateAsync(executable, new string('0', 64), true, CancellationToken.None); }
+    catch (InvalidOperationException) { digestRejected = true; }
+    Require(digestRejected, "Missing digest gate");
     var plan = await VpnLaunchPlan.CreateAsync(executable, digest, true, CancellationToken.None);
     Require(plan.ArgumentList.SequenceEqual(new[] { "--protocol=fortinet", "https://vpn.yildiz.edu.tr:443/" }), "Only fixed official endpoint and protocol");
     Require(!plan.UseShellExecute && !plan.RedirectStandardInput, "Interactive credentials, no shell");

@@ -115,7 +115,7 @@
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Sürüm ve güncellemeler" FontWeight="SemiBold" FontSize="17"/>
-                <TextBlock Text="v0.9.0 · Geliştirme sürümü. Otomatik yükleme kapalı; doğrulanmış yayınlar için GitHub hesabınla giriş yap." Style="{StaticResource SecondaryText}"/>
+                <TextBlock Text="v0.9.0 · Geliştirme sürümü. Otomatik yükleme kapalı; doğrulanmış yayınları GitHub üzerinden incele." Style="{StaticResource SecondaryText}"/>
                 <Button Content="GitHub yayınlarını aç" Click="Releases_Click"/>
               </StackPanel>
             </Border>

@@ -21,21 +21,21 @@ function Check-Step {
         throw
     }
 }
-function Dotnet {
+function Invoke-DotnetChecked {
     param([string[]]$Arguments)
-    & dotnet @Arguments
+    & dotnet.exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "dotnet failed ($LASTEXITCODE)" }
 }
 Push-Location $root
 Start-Transcript -Path $transcript | Out-Null
 $passed = $false
 try {
-    Check-Step 'SDK' { Dotnet @('--version') }
-    Check-Step 'Core tests' { Dotnet @('run','--project','tests/Tunix.Connect.Tests','-c','Release') }
-    Check-Step 'DPAPI tests' { Dotnet @('run','--project','tests/Tunix.Connect.Security.Tests','-c','Release') }
-    Check-Step 'VPN lab build' { Dotnet @('build','src/Tunix.Connect.VpnLab','-c','Release') }
-    Check-Step 'Update verifier build' { Dotnet @('build','src/Tunix.Connect.UpdateTool','-c','Release') }
-    Check-Step 'Desktop build' { Dotnet @('build','src/Tunix.Connect.Desktop','-c','Release') }
+    Check-Step 'SDK' { Invoke-DotnetChecked @('--version') }
+    Check-Step 'Core tests' { Invoke-DotnetChecked @('run','--project','tests/Tunix.Connect.Tests','-c','Release') }
+    Check-Step 'DPAPI tests' { Invoke-DotnetChecked @('run','--project','tests/Tunix.Connect.Security.Tests','-c','Release') }
+    Check-Step 'VPN lab build' { Invoke-DotnetChecked @('build','src/Tunix.Connect.VpnLab','-c','Release') }
+    Check-Step 'Update verifier build' { Invoke-DotnetChecked @('build','src/Tunix.Connect.UpdateTool','-c','Release') }
+    Check-Step 'Desktop build' { Invoke-DotnetChecked @('build','src/Tunix.Connect.Desktop','-c','Release') }
     Check-Step 'WPF offline smoke test' {
         $exe = Join-Path $root 'src\Tunix.Connect.Desktop\bin\Release\net10.0-windows\Tunix.Connect.Desktop.exe'
         if (-not (Test-Path $exe)) { throw 'Desktop executable missing.' }
