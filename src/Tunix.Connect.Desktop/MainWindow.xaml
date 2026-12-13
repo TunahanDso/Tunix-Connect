@@ -25,29 +25,35 @@
                 </Border>
                 <TextBlock x:Name="Status" Text="Bağlantı kontrol ediliyor" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
                 <TextBlock x:Name="Detail" Text="Henüz ölçüm yok." Style="{StaticResource SecondaryText}" TextAlignment="Center" Margin="0,8,0,14"/>
-                <Button x:Name="Launch" Content="SOLIDWORKS'ü _başlat" Background="{DynamicResource PrimaryBrush}" IsEnabled="False" Click="Launch_Click"/>
-                <Button x:Name="HomeConnect" Content="VPN bağlantısı" Click="HomeConnect_Click"/>
-                <Button Content="Çevrimdışı aç" Click="OfflineLaunch_Click"/>
+                <Button x:Name="Launch" Content="Çalışmaya başla" Background="{DynamicResource PrimaryBrush}" IsEnabled="False" Click="Launch_Click" MinHeight="44" FontWeight="SemiBold"/>
                 <TextBlock x:Name="Warning" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive"/>
               </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}">
               <StackPanel>
-                <TextBlock Text="Bağlantı özeti" FontWeight="SemiBold" FontSize="17"/>
+                <TextBlock Text="Durum özeti" FontWeight="SemiBold" FontSize="17"/>
+                <TextBlock x:Name="FlowStatus" Text="Hazır olduğunda Çalışmaya başla düğmesine bas." TextWrapping="Wrap" Margin="0,6,0,6" Foreground="{DynamicResource BrandBrush}" AutomationProperties.LiveSetting="Polite"/>
+                <TextBlock Text="VPN motoru" FontWeight="SemiBold" Margin="0,5,0,0"/>
+                <TextBlock Text="{Binding Text, ElementName=EngineStatus}" Style="{StaticResource SecondaryText}"/>
+                <TextBlock Text="{Binding Text, ElementName=VpnState}" Style="{StaticResource SecondaryText}"/>
+                <TextBlock Text="Lisans kaynağı" FontWeight="SemiBold" Margin="0,5,0,0"/>
+                <TextBlock Text="{Binding Text, ElementName=LicenseSource}" Style="{StaticResource SecondaryText}"/>
+                <TextBlock Text="{Binding Text, ElementName=BorrowStatus}" Style="{StaticResource SecondaryText}"/>
+                <Expander Header="Ağ ölçümleri" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0"><StackPanel>
                 <TextBlock x:Name="Manager" Text="Ana lisans portu: —" TextWrapping="Wrap" Margin="0,9,0,4"/>
                 <TextBlock x:Name="Vendor" Text="İkinci lisans portu: —" TextWrapping="Wrap" Margin="0,4"/>
                 <TextBlock x:Name="Checked" Style="{StaticResource SecondaryText}"/>
                 <TextBlock x:Name="Recovery" Style="{StaticResource SecondaryText}"/>
-                <Button Content="Şimdi yeniden kontrol et" Click="Refresh_Click"/>
+                </StackPanel></Expander>
               </StackPanel>
             </Border>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem Header="_Bağlantı">
+      <TabItem Header="_VPN">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="0,10,3,0" MaxWidth="760">
-            <TextBlock Text="Bağlantı yönetimi" Style="{StaticResource PageHeading}"/>
+            <TextBlock Text="VPN · gelişmiş" Style="{StaticResource PageHeading}"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="YTÜ · Üniversite ağı" FontSize="17" FontWeight="SemiBold"/>
@@ -58,7 +64,7 @@
                 <TextBlock x:Name="EngineStatus" Text="Motor durumu denetlenmedi." Style="{StaticResource SecondaryText}"/>
                 <CheckBox x:Name="AuthorizedVpn" Foreground="{DynamicResource TextBrush}" Margin="0,10" Content="YTÜ alternatif VPN istemcisine izin verdi."/>
                 <Button x:Name="VpnConnect" Content="VPN'e bağlan" Background="{DynamicResource PrimaryBrush}" Click="VpnConnect_Click"/>
-                <Button x:Name="VpnDisconnect" Content="Bağlantıyı kesme" IsEnabled="False" Click="VpnDisconnect_Click"/>
+                <Button x:Name="VpnDisconnect" Content="Bağlantıyı kes" IsEnabled="False" Click="VpnDisconnect_Click"/>
                 <TextBlock x:Name="VpnState" Text="Giriş, Windows onayından sonra motor penceresinde." Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
                 <Expander x:Name="EngineTools" Header="Motor kurulumu ve teşhis" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0">
                   <StackPanel>
@@ -83,13 +89,13 @@
       <TabItem Header="_Lisans">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="0,10,3,0" MaxWidth="760">
-            <TextBlock Text="Lisans ve çevrimdışı çalışma" Style="{StaticResource PageHeading}"/>
+            <TextBlock Text="Lisans · gelişmiş" Style="{StaticResource PageHeading}"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Lisans kaynağı" FontSize="17" FontWeight="SemiBold"/>
                 <TextBlock x:Name="LicenseSource" Text="Henüz denetlenmedi." Style="{StaticResource SecondaryText}"/>
                 <TextBlock x:Name="LocalLicense" Style="{StaticResource SecondaryText}"/>
-                <Button Content="Lisans kaynağını kontrol et" Click="LicenseSource_Click"/>
+                
                 <Button Content="Resmi lisans istemcisini aç" Click="LicenseClient_Click"/>
                 <Expander Header="YTÜ lisansını ilk kez ayarla" Foreground="{DynamicResource TextBrush}" Margin="0,6">
                   <StackPanel>
@@ -110,7 +116,7 @@
                 <TextBlock Text="Resmi istemci sonucu belirler. Tunix yalnızca bildirilen tarihi kaydeder. Ödünç lisansla açılışı resmi istemcide Only use borrowed licenses seçeneğiyle hızlandırabilirsin." Style="{StaticResource SecondaryText}"/>
               </StackPanel>
             </Border>
-            <Button Content="SOLIDWORKS'ü çevrimdışı açmayı dene" Background="{DynamicResource PrimaryBrush}" Click="OfflineLaunch_Click"/>
+            
           </StackPanel>
         </ScrollViewer>
       </TabItem>
