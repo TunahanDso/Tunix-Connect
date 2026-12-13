@@ -63,7 +63,7 @@ public partial class WorkerWindow : Window
                 State.Text = "Motor çalışıyor; gerçek ağ erişimi henüz doğrulanmadı.";
                 SetControls();
                 if (exitRequested) session.RequestStop();
-            }, CancellationToken.None);
+            }, CancellationToken.None, workerProfile: true);
             State.Text = $"Motor kapandı (kod {code}). Ağ rotaları ve erişim yeniden doğrulanmalı.";
         }
         catch (Exception) { State.Text = "VPN başlatılamadı; güvenlik şartları atlanmadı."; }
