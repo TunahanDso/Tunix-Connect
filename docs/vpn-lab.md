@@ -12,3 +12,8 @@ References:
 https://bidb.yildiz.edu.tr/vpn-baglanti-rehberi/
 https://www.infradead.org/openconnect/fortinet.html
 https://www.infradead.org/openconnect/manual.html
+
+## Controlled reconnect experiment
+The lab now explicitly supplies `--reconnect-timeout=120`, using OpenConnect's documented native recovery window for an existing authenticated connection. This is not guaranteed to work with Fortinet or YTU; server policy can prohibit reconnect and authentication may expire. No password retry, new process loop, auto-login or endpoint-policy override is implemented. See [OpenConnect manual](https://www.infradead.org/openconnect/manual.html) and [Windows platform notes](https://www.infradead.org/openconnect/platforms.html). Use the official client if this experiment fails.
+
+Follow [live validation](live-validation.md) before integrating into the desktop.

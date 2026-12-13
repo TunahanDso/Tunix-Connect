@@ -16,3 +16,6 @@ dotnet run --project src/Tunix.Connect.Desktop
 YTÜ profile: 25734@10.250.255.10; secondary TCP port 25735 observed on the existing authorized VPN. Reachable ports do not prove license availability. Keep the official VPN until alternate client permission and interoperability are verified.
 
 See [architecture](docs/architecture.md) and [acceptance gates](docs/acceptance.md).
+
+## Authorized VPN interoperability
+The separate lab requests a bounded 120-second native OpenConnect reconnect window, subject to server policy. It does not create fresh sessions automatically and is not included as a production VPN replacement in the desktop distribution. See [live validation](docs/live-validation.md).

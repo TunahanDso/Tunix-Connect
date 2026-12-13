@@ -13,4 +13,6 @@
 No end-user release until verified. The first automated Windows verification passed for the commit cited above; remaining manual/release gates remain open.
 
 ## v0.9 evidence
-The previous seven push runs were reported failed by GitHub; latest job returned no steps and its log was unavailable. This is not a compiler diagnostic and does not prove a quota issue. Local Windows verification is an alternative. No checkbox above has been marked passed. See verification.md. Do not upload local transcripts without review (build logs can include local file paths).
+The previous seven push runs were reported failed by GitHub; latest job returned no steps and its log was unavailable. This is not a compiler diagnostic and does not prove a quota issue. Local Windows verification is an alternative. Only the dated automated build evidence above is marked passed; live and release gates remain open. See verification.md. Do not upload local transcripts without review (build logs can include local file paths).
+
+See [live validation](live-validation.md) for the separate controlled Windows/YTU test matrix.

@@ -44,7 +44,7 @@ try
     catch (InvalidOperationException) { digestRejected = true; }
     Require(digestRejected, "Missing digest gate");
     var plan = await VpnLaunchPlan.CreateAsync(executable, digest, true, CancellationToken.None);
-    Require(plan.ArgumentList.SequenceEqual(new[] { "--protocol=fortinet", "https://vpn.yildiz.edu.tr:443/" }), "Only fixed official endpoint and protocol");
+    Require(plan.ArgumentList.SequenceEqual(new[] { "--protocol=fortinet", "--reconnect-timeout=120", "https://vpn.yildiz.edu.tr:443/" }), "Fixed official endpoint, protocol and bounded native reconnect");
     Require(!plan.UseShellExecute && !plan.RedirectStandardInput, "Interactive credentials, no shell");
 }
 finally { Directory.Delete(temp, true); }
