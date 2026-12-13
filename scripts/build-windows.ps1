@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$InnoCompiler, [switch]$SkipInstaller)
+param([string]$InnoCompiler, [switch]$SkipInstaller, [switch]$LocalEngine)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -20,7 +20,13 @@ try {
     $publish = Join-Path $out 'publish'
     $setup = Join-Path $out 'setup'
     New-Item -ItemType Directory -Path $publish,$setup -Force | Out-Null
-    Invoke-Checked 'dotnet' @('publish','src/Tunix.Connect.Desktop/Tunix.Connect.Desktop.csproj','-c','Release','-r','win-x64','--self-contained','true','-p:PublishTrimmed=false','-p:PublishSingleFile=false','-o',$publish)
+    $engineArgs = @()
+    if ($LocalEngine) {
+        $stage = Join-Path $out 'vpn-stage'
+        & (Join-Path $root 'scripts\prepare-vpn-engine.ps1') -OutputDir $stage
+        $engineArgs = @("-p:EngineStageDir=$stage")
+    }
+    Invoke-Checked 'dotnet' (@('publish','src/Tunix.Connect.Desktop/Tunix.Connect.Desktop.csproj','-c','Release','-r','win-x64','--self-contained','true','-p:PublishTrimmed=false','-p:PublishSingleFile=false','-o',$publish) + $engineArgs)
     if (-not (Test-Path (Join-Path $publish 'Tunix.Connect.Desktop.exe'))) { throw 'Missing executable.' }
     if ($SkipInstaller) { Write-Host "Development publish: $publish"; return }
     if (-not $InnoCompiler) { throw 'Specify the path to a trusted Inno Setup 6 ISCC.exe.' }

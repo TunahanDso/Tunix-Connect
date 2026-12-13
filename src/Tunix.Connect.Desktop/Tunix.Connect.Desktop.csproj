@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>disable</ImplicitUsings><PlatformTarget>x64</PlatformTarget><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup>
   <ItemGroup><ProjectReference Include="../Tunix.Connect.Core/Tunix.Connect.Core.csproj" /></ItemGroup>
+  <ItemGroup Condition="'$(EngineStageDir)' != ''">
+    <EmbeddedResource Include="$(EngineStageDir)/engine-manifest.json" LogicalName="Tunix.Connect.ApprovedEngine.json"/>
+    <Content Include="$(EngineStageDir)/engine/*" Link="vpn-engine/%(Filename)%(Extension)" CopyToPublishDirectory="Always" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
 </Project>

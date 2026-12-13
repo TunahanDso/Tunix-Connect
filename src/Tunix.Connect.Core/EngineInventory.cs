@@ -1,0 +1,37 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Tunix.Connect.Core;
+
+public sealed record EngineManifest(string Version, Dictionary<string,string> Files);
+public static class EngineInventory
+{
+    public static async Task<string> VerifyAsync(string directory, Stream trustedManifest, CancellationToken token)
+    {
+        var manifest = await JsonSerializer.DeserializeAsync<EngineManifest>(trustedManifest, cancellationToken: token)
+            ?? throw new InvalidDataException("Missing engine manifest.");
+        if (manifest.Version != "9.21" || manifest.Files is null || manifest.Files.Count is < 3 or > 200)
+            throw new InvalidDataException("Unapproved engine manifest.");
+        var expected = new Dictionary<string,string>(manifest.Files, StringComparer.OrdinalIgnoreCase);
+        foreach (var required in new[] {"openconnect.exe","wintun.dll","vpnc-script-win.js"})
+            if (!expected.ContainsKey(required)) throw new InvalidDataException("Required engine file absent.");
+        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0 ||
+            Directory.EnumerateDirectories(directory).Any())
+            throw new InvalidDataException("Unexpected engine directory.");
+        var actual = Directory.EnumerateFiles(directory).ToArray();
+        if (actual.Length != expected.Count) throw new InvalidDataException("Unexpected engine payload.");
+        foreach (var path in actual)
+        {
+            token.ThrowIfCancellationRequested();
+            var name = Path.GetFileName(path);
+            if (!expected.TryGetValue(name, out var digest) || digest is null || digest.Length != 64 ||
+                !digest.All(Uri.IsHexDigit) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Unexpected engine file.");
+            await using var stream = File.OpenRead(path);
+            var hash = await SHA256.HashDataAsync(stream, token);
+            if (!CryptographicOperations.FixedTimeEquals(hash, Convert.FromHexString(digest)))
+                throw new CryptographicException("Engine file changed.");
+        }
+        return expected["openconnect.exe"];
+    }
+}

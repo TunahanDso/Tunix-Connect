@@ -1,0 +1,9 @@
+{
+  "version": "9.21",
+  "architecture": "win-x64",
+  "url": "https://gitlab.com/openconnect/openconnect/-/jobs/artifacts/v9.21/raw/openconnect-installer-MinGW64-GnuTLS.exe?job=MinGW64/GnuTLS",
+  "sha256": "6ee9e8eb9bc59ef70bb0717df7f99703f8a2ccd11d8e45d58a61f9a2e6ef7d00",
+  "checksumSource": "https://github.com/ScoopInstaller/Main/blob/master/bucket/openconnect.json",
+  "upstreamSource": "https://www.infradead.org/openconnect/download/openconnect-9.21.tar.gz",
+  "redistributionReviewed": false
+}

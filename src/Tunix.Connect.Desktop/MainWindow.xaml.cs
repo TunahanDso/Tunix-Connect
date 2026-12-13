@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private bool preferencesLoaded;
     private readonly IndependentVpnSession vpn = new();
     private string? enginePath;
-    private bool vpnExitRequested;
+    private bool vpnExitRequested, vpnPreparing;
 
     public MainWindow()
     {
@@ -42,6 +42,13 @@ public partial class MainWindow : Window
         if (started || closed) return;
         started = true;
         LoadPreferences();
+        if (BundledEngine.Available)
+        {
+            EngineStatus.Text = "Paket içi OpenConnect 9.21 · bağlantı öncesi bütünlük doğrulanır.";
+            EngineBrowse.Visibility = Visibility.Collapsed;
+            EngineDigest.Visibility = Visibility.Collapsed;
+            DigestLabel.Visibility = Visibility.Collapsed;
+        }
         try { tray = new TrayAgent(() => Post(ShowFromTray), () => Post(() => Refresh_Click(this, new RoutedEventArgs())), () => Post(ExitApplication)); }
         catch (Exception) { tray = null; }
         LoadBorrowReminder();
@@ -72,7 +79,7 @@ public partial class MainWindow : Window
     public void AllowExit() => allowExit = true;
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (vpn.Busy && (allowExit || tray is null))
+        if ((vpn.Busy || vpnPreparing) && (allowExit || tray is null))
         {
             e.Cancel = true;
             vpnExitRequested = true;
@@ -383,20 +390,24 @@ public partial class MainWindow : Window
     }
     private async void VpnConnect_Click(object sender, RoutedEventArgs e)
     {
-        if (closed || suspended || vpn.Busy) return;
+        if (closed || suspended || vpn.Busy || vpnPreparing) return;
         using var password = VpnPassword.SecurePassword;
-        if (enginePath is null || AuthorizedVpn.IsChecked != true || EngineDigest.Text.Length != 64 ||
+        if ((!BundledEngine.Available && (enginePath is null || EngineDigest.Text.Length != 64)) || AuthorizedVpn.IsChecked != true ||
             string.IsNullOrWhiteSpace(VpnUser.Text) || password.Length == 0)
         {
             VpnState.Text = "Motor, güvenilir özet, YTÜ izni ve kullanıcı bilgileri gerekli.";
             return;
         }
         VpnPassword.Clear();
+        vpnPreparing = true;
         SetVpnBusy(true);
         VpnState.Text = "Motor doğrulanıyor; bağlantı henüz kurulmadı.";
         try
         {
-            var code = await vpn.RunAsync(enginePath, EngineDigest.Text.Trim(), true, VpnUser.Text.Trim(), password, () =>
+            var engine = BundledEngine.Available ? await BundledEngine.VerifyAsync(CancellationToken.None) : (Path: enginePath!, Digest: EngineDigest.Text.Trim());
+            if (vpnExitRequested || suspended) return;
+            vpnPreparing = false;
+            var code = await vpn.RunAsync(engine.Path, engine.Digest, true, VpnUser.Text.Trim(), password, () =>
             {
                 VpnState.Text = "Motor çalışıyor. Kimlik doğrulama ve ağ erişimi henüz doğrulanmadı.";
                 SetVpnBusy(true);
@@ -412,6 +423,7 @@ public partial class MainWindow : Window
         catch (Exception) { VpnState.Text = "Bağlantı başlatılamadı. İzin, motor özeti ve giriş bilgilerini kontrol et."; }
         finally
         {
+            vpnPreparing = false;
             if (!closed)
             {
                 SetVpnBusy(false);

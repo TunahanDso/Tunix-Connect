@@ -1,0 +1,33 @@
+name: Native VPN dependency check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['vendor/openconnect-lock.json','scripts/prepare-vpn-engine.ps1','.github/workflows/native-engine-check.yml','src/Tunix.Connect.Core/EngineInventory.cs','src/Tunix.Connect.Desktop/BundledEngine.cs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify and stage pinned upstream dependency
+        shell: pwsh
+        run: ./scripts/prepare-vpn-engine.ps1 -OutputDir "${{ runner.temp }}/tunix-vpn-stage"
+      - name: Build embedded-inventory desktop
+        shell: pwsh
+        run: |
+          dotnet build src/Tunix.Connect.Desktop -c Release "-p:EngineStageDir=${{ runner.temp }}/tunix-vpn-stage"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload inventory only (no third-party binary redistribution)
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-engine-inventory
+          path: ${{ runner.temp }}/tunix-vpn-stage/engine-inventory.json
+          if-no-files-found: error

@@ -139,6 +139,28 @@ using (var badStream = new MemoryStream(new byte[] {1,2,3}))
     try { await UpdateVerifier.VerifyPackageAsync(new UpdateManifest("0.9.1", "x", 3, "bad"), badStream, CancellationToken.None); throw new Exception("Malformed digest accepted"); }
     catch (InvalidDataException) { }
 }
+var engineDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(engineDir);
+try
+{
+    var inventory = new Dictionary<string,string>();
+    foreach (var name in new[] {"openconnect.exe","wintun.dll","vpnc-script-win.js"})
+    {
+        var content = System.Text.Encoding.UTF8.GetBytes(name);
+        await File.WriteAllBytesAsync(Path.Combine(engineDir,name),content);
+        inventory[name] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content));
+    }
+    var manifestBytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EngineManifest("9.21",inventory));
+    using (var manifestStream = new MemoryStream(manifestBytes))
+        Require(await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None) == inventory["openconnect.exe"], "Full payload verified");
+    await File.WriteAllTextAsync(Path.Combine(engineDir,"wintun.dll"),"tampered");
+    using (var manifestStream = new MemoryStream(manifestBytes))
+    {
+        try { await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None); throw new Exception("Modified driver accepted"); }
+        catch (System.Security.Cryptography.CryptographicException) { }
+    }
+}
+finally { Directory.Delete(engineDir,true); }
 Console.WriteLine("All core checks passed.");
 sealed class FakeProbe : IPortProbe
 {
