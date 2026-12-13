@@ -29,6 +29,9 @@ public partial class MainWindow : Window
     private bool vpnExitRequested, vpnPreparing, engineInstalling;
     private CancellationTokenSource? engineSetupCancellation, vpnLaunchCancellation, smartCancellation;
     private bool smartBusy;
+    private const string AccountKey = @"Software\Tunix Connect\Account";
+    private string? vpnAccount;
+    private bool accountRemembered, accountChoiceMade;
 
     public MainWindow()
     {
@@ -44,6 +47,7 @@ public partial class MainWindow : Window
         if (started || closed) return;
         started = true;
         LoadPreferences();
+        LoadAccount();
         if (BundledEngine.Available)
         {
             EngineStatus.Text = File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")) ? "OpenConnect 9.21 bulundu · bağlantı öncesi bütünlük doğrulanır." : "OpenConnect motoru henüz kurulmadı.";
@@ -61,6 +65,92 @@ public partial class MainWindow : Window
         NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
         SystemEvents.PowerModeChanged += PowerChanged;
         Invalidate();
+    }
+    // Only the user identifier is retained, and only after explicit consent.
+    // The protected upstream console owns passwords and any additional authentication.
+    private void LoadAccount()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(AccountKey, false);
+            var value = key?.GetValue("Username") as string;
+            if (VpnLaunchPlan.IsRememberableUsername(value))
+            {
+                vpnAccount = value;
+                accountRemembered = accountChoiceMade = true;
+            }
+        }
+        catch (Exception) { /* Interactive login remains available. */ }
+        RenderAccount();
+    }
+    private void RenderAccount()
+    {
+        AccountStatus.Text = accountRemembered ? "Kullanıcı adı bu Windows hesabında hatırlanıyor." :
+            vpnAccount is not null ? "Kullanıcı adı yalnızca bu oturumda kullanılacak." : "Kayıtlı kullanıcı adı yok.";
+    }
+    private bool ChooseAccount()
+    {
+        if (accountChoiceMade) return true;
+        var dialog = new Window
+        {
+            Owner = this, Title = "YTÜ hesabı", Width = 365, Height = 285,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false
+        };
+        dialog.SetResourceReference(BackgroundProperty, "CanvasBrush");
+        dialog.SetResourceReference(ForegroundProperty, "TextBrush");
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock { Text = "İstersen kendi YTÜ kullanıcı adını bir kez gir. Boş bırakırsan motor giriş ekranında sorulur. Parola saklanmaz.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,10) });
+        var name = new TextBox { Text = vpnAccount ?? "", MaxLength = 64, MinHeight = 32 };
+        panel.Children.Add(name);
+        var remember = new CheckBox { Content = "Bu Windows hesabında kullanıcı adımı hatırla", Margin = new Thickness(0,10,0,10), IsChecked = false };
+        remember.SetResourceReference(ForegroundProperty, "TextBrush");
+        panel.Children.Add(remember);
+        var accept = new Button { Content = "Devam et", IsDefault = true };
+        var cancel = new Button { Content = "Vazgeç", IsCancel = true };
+        accept.Click += (_, _) =>
+        {
+            var value = name.Text.Trim();
+            if (value.Length != 0 && !VpnLaunchPlan.IsRememberableUsername(value))
+            { MessageBox.Show(dialog, "Geçerli YTÜ kullanıcı adını gir veya boş bırak."); return; }
+            try
+            {
+                if (remember.IsChecked == true && value.Length > 0)
+                {
+                    using var key = Registry.CurrentUser.CreateSubKey(AccountKey);
+                    key.SetValue("Username", value, RegistryValueKind.String);
+                    accountRemembered = true;
+                }
+                else
+                {
+                    using var key = Registry.CurrentUser.OpenSubKey(AccountKey, true);
+                    key?.DeleteValue("Username", false);
+                    accountRemembered = false;
+                }
+                vpnAccount = value.Length == 0 ? null : value;
+                accountChoiceMade = true;
+                RenderAccount();
+                dialog.DialogResult = true;
+            }
+            catch (Exception) { MessageBox.Show(dialog, "Hesap tercihi kaydedilemedi. Yeniden dene veya hatırlamayı seçmeden devam et."); }
+        };
+        panel.Children.Add(accept);
+        panel.Children.Add(cancel);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true;
+    }
+    private void ForgetAccount_Click(object sender, RoutedEventArgs e)
+    {
+        if (smartBusy || vpn.Busy || vpnPreparing || engineInstalling) return;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(AccountKey, true);
+            key?.DeleteValue("Username", false);
+            vpnAccount = null;
+            accountChoiceMade = accountRemembered = false;
+            RenderAccount();
+        }
+        catch (Exception) { MessageBox.Show("Kayıtlı kullanıcı adı silinemedi."); }
     }
     private void LoadPreferences()
     {
@@ -416,6 +506,7 @@ public partial class MainWindow : Window
     {
         Launch.IsEnabled = !busy && !suspended;
         Launch.Content = busy ? "Hazırlanıyor…" : "Çalışmaya başla";
+        ForgetAccount.IsEnabled = !busy && !vpn.Busy && !vpnPreparing && !engineInstalling;
         // Maintenance actions cannot race the guided workflow.
         for (int i = 1; i < Navigation.Items.Count; i++)
             if (Navigation.Items[i] is TabItem tab) tab.IsEnabled = !busy;
@@ -744,6 +835,7 @@ public partial class MainWindow : Window
         EngineSetupButton.IsEnabled = !busy && !engineInstalling;
         EngineCheck.IsEnabled = !busy && !engineInstalling;
         AuthorizedVpn.IsEnabled = !busy;
+        ForgetAccount.IsEnabled = !busy && !smartBusy;
         VpnDisconnect.IsEnabled = busy && vpn.Busy && !vpnPreparing;
         Launch.IsEnabled = !smartBusy && !suspended;
     }
@@ -763,7 +855,8 @@ public partial class MainWindow : Window
             Invalidate();
             return;
         }
-        if (MessageBox.Show("Yalnızca doğrulanmış OpenConnect motoru yönetici izni isteyecek. Üniversite hesabını açılan motor penceresine gir. Sertifika uyarısını kabul etme. Tunix ve SOLIDWORKS normal kullanıcı olarak kalır.", "Tunix VPN", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+        if (!ChooseAccount()) { VpnState.Text = "Hesap seçimi iptal edildi."; return; }
+        if (MessageBox.Show("Yalnızca doğrulanmış OpenConnect motoru yönetici izni isteyecek. Parolanı açılan motor penceresine gir. Sertifika uyarısını kabul etme. Tunix ve SOLIDWORKS normal kullanıcı olarak kalır.", "Tunix VPN", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         vpnPreparing = true;
         SetVpnBusy(true);
         VpnState.Text = "Motor ve kurulum izinleri doğrulanıyor.";
@@ -778,7 +871,7 @@ public partial class MainWindow : Window
                 VpnState.Text = "Motor penceresi açık. Girişini orada tamamla; ağ erişimi ayrıca ölçülür.";
                 SetVpnBusy(true);
                 Invalidate();
-            }, deadline.Token);
+            }, deadline.Token, vpnAccount);
             VpnState.Text = code is int result ? $"Motor kapandı (kod {result})." : "Motor artık çalışmıyor; çıkış kodu okunamadı.";
         }
         catch (OperationCanceledException) { VpnState.Text = "VPN hazırlığı iptal edildi veya zaman aşımına uğradı."; }
