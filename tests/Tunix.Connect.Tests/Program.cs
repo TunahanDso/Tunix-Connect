@@ -20,7 +20,31 @@ Require((await probe.CheckAsync(IPAddress.Loopback, port, CancellationToken.None
 using var cancelled = new CancellationTokenSource(); cancelled.Cancel();
 try { await probe.CheckAsync(IPAddress.Loopback, port, cancelled.Token); throw new Exception("Cancellation ignored"); }
 catch (OperationCanceledException) { }
-Console.WriteLine("All foundation checks passed.");
+Require(RecoveryAdvisor.Evaluate(good, null).Diagnosis == ConnectionDiagnosis.Ready, "Ready independent of gateway");
+Require(RecoveryAdvisor.Evaluate(bad, null).Diagnosis == ConnectionDiagnosis.PartialLicensePath, "Partial port failure");
+var bothBad = bad with { Manager = new(25734, Reachability.Failed, TimeSpan.Zero) };
+var gatewayUp = new PortResult(443, Reachability.Reachable, TimeSpan.Zero);
+var gatewayDown = new PortResult(443, Reachability.TimedOut, TimeSpan.Zero);
+Require(RecoveryAdvisor.Evaluate(bothBad, gatewayUp).Diagnosis == ConnectionDiagnosis.LicensePathUnavailable, "Gateway reachable but license path unavailable");
+Require(RecoveryAdvisor.Evaluate(bothBad, gatewayDown).Diagnosis == ConnectionDiagnosis.GatewayUnreachable, "Gateway unavailable");
+Require(RecoveryAdvisor.Evaluate(bothBad, null).Diagnosis == ConnectionDiagnosis.Unknown, "No gateway evidence");
+var temp = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(temp);
+try
+{
+    var executable = Path.Combine(temp, "openconnect.exe");
+    await File.WriteAllTextAsync(executable, "test fixture, never executed");
+    var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(executable)));
+    try { await VpnLaunchPlan.CreateAsync(executable, digest, false, CancellationToken.None); throw new Exception("Missing authorization gate"); }
+    catch (InvalidOperationException) { }
+    try { await VpnLaunchPlan.CreateAsync(executable, new string('0', 64), true, CancellationToken.None); throw new Exception("Missing digest gate"); }
+    catch (InvalidOperationException) { }
+    var plan = await VpnLaunchPlan.CreateAsync(executable, digest, true, CancellationToken.None);
+    Require(plan.ArgumentList.SequenceEqual(new[] { "--protocol=fortinet", "https://vpn.yildiz.edu.tr:443/" }), "Only fixed official endpoint and protocol");
+    Require(!plan.UseShellExecute && !plan.RedirectStandardInput, "Interactive credentials, no shell");
+}
+finally { Directory.Delete(temp, true); }
+Console.WriteLine("All foundation and diagnostic checks passed.");
 sealed class FakeProbe : IPortProbe
 {
     public Task<PortResult> CheckAsync(IPAddress address, int port, CancellationToken cancellationToken) => Task.FromResult(new PortResult(port, Reachability.Reachable, TimeSpan.Zero));

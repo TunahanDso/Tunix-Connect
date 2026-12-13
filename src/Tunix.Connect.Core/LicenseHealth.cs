@@ -18,6 +18,7 @@ public sealed class TcpPortProbe(TimeSpan timeout) : IPortProbe
 {
     public async Task<PortResult> CheckAsync(IPAddress address, int port, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var timer = Stopwatch.StartNew();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
@@ -25,6 +26,7 @@ public sealed class TcpPortProbe(TimeSpan timeout) : IPortProbe
         try
         {
             await client.ConnectAsync(address, port, deadline.Token).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             return new(port, Reachability.Reachable, timer.Elapsed);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

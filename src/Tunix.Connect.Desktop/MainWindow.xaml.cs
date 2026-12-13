@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private readonly LicenseMonitor monitor = new(new TcpPortProbe(TimeSpan.FromSeconds(3)));
     private readonly ConnectionState state = new();
+    private readonly GatewayProbe gatewayProbe = new();
     private bool busy;
     private bool ready;
     public MainWindow()
@@ -34,6 +35,7 @@ public partial class MainWindow : Window
     {
         if (busy || lifetime.IsCancellationRequested) return;
         busy = true;
+        Launch.IsEnabled = false;
         try
         {
             var health = await monitor.CheckAsync(lifetime.Token);
@@ -43,7 +45,20 @@ public partial class MainWindow : Window
             Launch.IsEnabled = ready;
             Status.Text = ready ? "Ağ bağlantısı hazır" : "Lisans ağına erişim eksik";
             Status.Foreground = new SolidColorBrush(ready ? Color.FromRgb(81,229,168) : Color.FromRgb(255,209,138));
-            Detail.Text = ready ? "İki TCP portu erişilebilir. Lisans alımı SOLIDWORKS tarafından doğrulanır." : "VPN ve internet bağlantısını kontrol et. Sunucu kesintisi de mümkün.";
+            Detail.Text = ready ? "İki TCP portu erişilebilir. Lisans alımı SOLIDWORKS tarafından doğrulanır." : "VPN ağ geçidi kontrol ediliyor.";
+            Warning.Text = state.SaveWarning ? "SOLIDWORKS açıksa çalışmalarını mümkünse kaydet. Programı zorla kapatma." : "";
+            PortResult? gateway = null;
+            if (!ready) gateway = await gatewayProbe.CheckAsync(lifetime.Token);
+            if (lifetime.IsCancellationRequested) return;
+            Gateway.Text = gateway is null ? "VPN ağ geçidi: Ek kontrol gerekmedi" : $"VPN ağ geçidi (443): {Describe(gateway)}";
+            var diagnosis = RecoveryAdvisor.Evaluate(health, gateway);
+            if (!ready) Detail.Text = diagnosis.Advice switch
+            {
+                RecoveryAdvice.CheckInternetAndVpn => "VPN ağ geçidi de erişilemiyor. İnternet, DNS veya ağ geçidi sorunu olabilir.",
+                RecoveryAdvice.CheckVpnOrLicenseServer => "VPN ağ geçidi erişilebilir; tünel, yönlendirme veya lisans sunucusu kontrol edilmeli.",
+                RecoveryAdvice.CheckLicensePorts => "Lisans portlarından biri erişilemiyor. Üniversite ağı veya sunucu sorunu olabilir.",
+                _ => "Bağlantıyı yeniden kontrol et."
+            };
             Manager.Text = $"Ana lisans portu (25734): {Describe(health.Manager)}";
             Vendor.Text = $"İkinci lisans portu (25735): {Describe(health.Vendor)}";
             Checked.Text = $"Son kontrol: {health.CheckedAt.LocalDateTime:HH:mm:ss}";
@@ -74,7 +89,7 @@ public partial class MainWindow : Window
     private void Borrow_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show("SOLIDWORKS'ü kaydedip kapat. Yetkili üniversite ağına bağlan. License Borrowing sekmesinde ürünü ve süreyi seç, Borrow veya Return işlemini yap ve Refresh ile sonucu doğrula. Üniversite izinleri geçerlidir.", "Resmi lisans işlemi");
-        StartInstalled("swlmwiz.exe", "SOLIDWORKS Corp/SOLIDWORKS/setup/i386/swlmwiz.exe");
+        StartInstalled("swlmwiz.exe", "SOLIDWORKS Corp/SolidNetWork License Manager/client/swlmwiz.exe");
     }
     private void Vpn_Click(object sender, RoutedEventArgs e) =>
         StartInstalled("FortiClient.exe", "Fortinet/FortiClient/FortiClient.exe");

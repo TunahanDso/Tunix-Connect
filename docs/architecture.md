@@ -1,7 +1,7 @@
 # Architecture and trust boundaries
 
 ## Implemented foundation
-Core: injectable TCP probe, parallel checks, bounded failure state. Desktop: dark WPF UI, 15-second monitoring while open, user-controlled official application launch, save warning and official borrowing entry. No credentials or network settings are changed.
+Core: injectable TCP probe, parallel checks, bounded failure state. Desktop: dark WPF UI, 15-second monitoring while open, user-controlled official application launch, save warning and official borrowing entry. No credentials or network settings are changed by the desktop. v0.2 adds a TCP gateway probe on license failure, evidence-based recovery advice, and a separate authorized OpenConnect interoperability lab; no automatic reconnect or desktop VPN replacement yet.
 
 ## Target modules
 - VPN: separately verified OpenConnect integration; Fortinet support experimental. Require university authorization, official host/profile, signed upstream binaries, OS certificate verification, MFA compliance, route lifecycle tests and dependency licensing review.
