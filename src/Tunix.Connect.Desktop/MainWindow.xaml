@@ -86,14 +86,20 @@
             <TextBlock Text="Lisans ve çevrimdışı çalışma" Style="{StaticResource PageHeading}"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
-                <TextBlock Text="Ödünç lisans" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock Text="Lisans kaynağı" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock x:Name="LicenseSource" Text="Henüz denetlenmedi." Style="{StaticResource SecondaryText}"/>
+                <TextBlock x:Name="LocalLicense" Style="{StaticResource SecondaryText}"/>
+                <Button Content="Lisans kaynağını kontrol et" Click="LicenseSource_Click"/>
+                <Button Content="Resmi lisans istemcisini aç" Click="LicenseClient_Click"/>
+                <TextBlock Text="Ödünç lisans" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,0"/>
                 <TextBlock x:Name="BorrowStatus" Text="Hatırlatıcı yükleniyor." Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
-                <Button Content="Resmi ödünç alma / iade ekranı" Click="Borrow_Click"/>
+                <Button x:Name="BorrowAction" Content="Lisans ödünç al" Background="{DynamicResource PrimaryBrush}" Click="Borrow_Click"/>
+                <Button x:Name="ReturnAction" Content="Ödünç lisansı iade et" Click="ReturnBorrow_Click"/>
                 <TextBlock Text="Resmi ekranda gördüğün iade tarihi:" Style="{StaticResource SecondaryText}" Margin="0,12,0,6"/>
                 <DatePicker x:Name="BorrowDate" AutomationProperties.Name="Ödünç lisans iade tarihi" MinHeight="34"/>
-                <Button Content="İade tarihi hatırlatıcısını kaydet" Click="RecordBorrow_Click"/>
-                <Button Content="Hatırlatıcıyı kaldır" Click="ClearBorrow_Click"/>
-                <TextBlock Text="Tarih kaydı lisansın geçerliliğini kanıtlamaz. Asıl doğrulama SOLIDWORKS tarafından yapılır." Style="{StaticResource SecondaryText}"/>
+                <Button Content="Doğruladığım iade tarihini kaydet" Click="RecordBorrow_Click"/>
+                <Button Content="İade sonrası hatırlatıcıyı kaldır" Click="ClearBorrow_Click"/>
+                <TextBlock Text="Resmi istemci sonucu belirler. Tunix yalnızca bildirilen tarihi kaydeder. Ödünç lisansla açılışı resmi istemcide Only use borrowed licenses seçeneğiyle hızlandırabilirsin." Style="{StaticResource SecondaryText}"/>
               </StackPanel>
             </Border>
             <Button Content="SOLIDWORKS'ü çevrimdışı açmayı dene" Background="{DynamicResource PrimaryBrush}" Click="OfflineLaunch_Click"/>

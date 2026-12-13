@@ -23,6 +23,8 @@ internal static class UiSmokeTest
             Require(window.FindName("VpnPassword") is null, "Desktop must not collect elevated provider credentials.");
             Require(window.FindName("HomeConnect") is Button, "Home connection action required.");
             Require(window.FindName("VpnDisconnect") is Button stop && !stop.IsEnabled, "No active provider initially.");
+            Require(window.FindName("BorrowAction") is Button && window.FindName("ReturnAction") is Button, "Separate official borrow/return actions required.");
+            Require(window.FindName("LicenseSource") is TextBlock, "Read-only source evidence required.");
             var launch = window.FindName("Launch") as Button;
             Require(launch is not null && !launch.IsEnabled, "Unverified online launch must be disabled.");
             foreach (var light in new[] { false, true })

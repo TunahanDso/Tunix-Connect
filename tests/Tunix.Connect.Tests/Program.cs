@@ -203,6 +203,12 @@ try
     }
 }
 finally { Directory.Delete(engineDir,true); }
+Require(LicenseSourceEvidence.Classify("25734@localhost") == LicenseSourceKind.Local,"Local endpoint");
+Require(LicenseSourceEvidence.Classify("25734@10.250.255.10") == LicenseSourceKind.University,"YTÜ endpoint");
+Require(LicenseSourceEvidence.Classify("25734@127.0.0.1;25734@10.250.255.10") == (LicenseSourceKind.Local|LicenseSourceKind.University),"Mixed endpoints");
+Require(LicenseSourceEvidence.Classify("25734@[::1]") == LicenseSourceKind.Local,"IPv6 loopback");
+Require(LicenseSourceEvidence.Classify("25734@10.250.255.100") == LicenseSourceKind.Other,"No substring match");
+Require(LicenseSourceEvidence.Classify("C:\\license.lic") == LicenseSourceKind.Other,"File source not assumed valid");
 Console.WriteLine("All core checks passed.");
 sealed class FakeProbe : IPortProbe
 {

@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         try { tray = new TrayAgent(() => Post(ShowFromTray), () => Post(() => Refresh_Click(this, new RoutedEventArgs())), () => Post(ExitApplication)); }
         catch (Exception) { tray = null; }
         LoadBorrowReminder();
+        RefreshLicenseSource();
         borrowTimer.Start();
         NetworkChange.NetworkAddressChanged += AddressChanged;
         NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
@@ -374,10 +375,74 @@ public partial class MainWindow : Window
         if (MessageBox.Show("SOLIDWORKS kendi resmi lisansını kontrol edecek. Ödünç lisans geçerli değilse açılmayabilir. Açmayı denemek istiyor musun?", "Çevrimdışı başlatma", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
     }
-    private void Borrow_Click(object sender, RoutedEventArgs e)
+    private void RefreshLicenseSource()
     {
-        if (MessageBox.Show("SOLIDWORKS lisansı kullanımdaysa ödünç alma/iade yapılamaz. Çalışmalarını kaydedip programı kapat; yetkili üniversite ağına bağlan. License Borrowing sekmesinden Borrow veya Return işlemini tamamla. Resmi ekrandaki iade tarihini burada hatırlatıcı olarak kaydedebilirsin. YTÜ izinleri geçerlidir.", "Resmi lisans işlemi", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
-        StartInstalled("swlmwiz.exe", "SOLIDWORKS Corp/SOLIDWORKS/setup/i386/swlmwiz.exe");
+        var evidence=LicenseSourceInspector.Inspect();
+        var k=evidence.Sources;
+        LicenseSource.Text = k == LicenseSourceKind.None ? "Lisans sunucusu ayarı bu konumlarda bulunmadı." :
+            $"YTÜ: {(k.HasFlag(LicenseSourceKind.University) ? "tanımlı" : "görülmedi")} · Yerel: {(k.HasFlag(LicenseSourceKind.Local) ? "tanımlı" : "görülmedi")}" +
+            (k.HasFlag(LicenseSourceKind.Other) ? " · Diğer kaynak var" : "") +
+            (k.HasFlag(LicenseSourceKind.Unreadable) ? " · Bazı ayarlar okunamadı" : "");
+        LocalLicense.Text = evidence.LocalListener switch
+        {
+            true => "Yerel 25734 portunda dinleyici var; lisans geçerliliği doğrulanmadı.",
+            false => "Yerel 25734 portunda dinleyici görülmedi.",
+            _ => "Yerel port durumu okunamadı."
+        };
+    }
+    private void LicenseSource_Click(object sender, RoutedEventArgs e) => RefreshLicenseSource();
+    private void LicenseClient_Click(object sender, RoutedEventArgs e)
+    {
+        try { OfficialLicenseClient.Open(this); }
+        catch(Exception) { MessageBox.Show("Lisans istemcisi açılamadı. Windows Başlat menüsündeki resmi istemciyi kullan."); }
+    }
+    private bool CadRunning()
+    {
+        var processes=Process.GetProcessesByName("SLDWORKS");
+        try { return processes.Length!=0; }
+        finally { foreach(var p in processes) p.Dispose(); }
+    }
+    private async void Borrow_Click(object sender, RoutedEventArgs e) => await BeginLicenseActionAsync(false);
+    private async void ReturnBorrow_Click(object sender, RoutedEventArgs e) => await BeginLicenseActionAsync(true);
+    private async Task BeginLicenseActionAsync(bool returning)
+    {
+        if(closed || suspended) return;
+        BorrowAction.IsEnabled=ReturnAction.IsEnabled=false;
+        try
+        {
+            if(CadRunning())
+            {
+                MessageBox.Show("Önce SOLIDWORKS çalışmalarını kaydet ve programı normal şekilde kapat. Lisans kullanımdayken işlem yapılamaz.");
+                return;
+            }
+            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var health=await monitor.CheckAsync(deadline.Token);
+            if(closed || suspended) return;
+            if(!health.NetworkReady)
+            {
+                MessageBox.Show("YTÜ lisans portlarına ulaşılamıyor. VPN bağlantısını kur ve yeniden dene.");
+                Navigation.SelectedIndex=1;
+                return;
+            }
+            RefreshLicenseSource();
+            var evidence=LicenseSourceInspector.Inspect();
+            if(!evidence.Sources.HasFlag(LicenseSourceKind.University) ||
+               evidence.Sources.HasFlag(LicenseSourceKind.Local) ||
+               evidence.Sources.HasFlag(LicenseSourceKind.Other))
+            {
+                MessageBox.Show("YTÜ lisans kaynağı kesin değil veya birden fazla kaynak tanımlı. Resmi istemcinin Server List sekmesinden yetkili YTÜ sunucusunu doğrula. Tunix mevcut ayarları değiştirmez.");
+                OfficialLicenseClient.Open(this);
+                return;
+            }
+            if(CadRunning()) { MessageBox.Show("SOLIDWORKS çalışıyor. Önce normal şekilde kapat."); return; }
+            string guide=returning
+                ? "License Borrowing sekmesinde ödünç ürünü seç, Return ve Refresh ile iade sonucunu doğrula. Sonra Tunix hatırlatıcısını kaldır."
+                : "License Borrowing sekmesinde izin verilen ürünü ve tarihi seç, Borrow ve Refresh ile sonucu doğrula. Sonra Tunix'e resmi iade tarihini kaydet.";
+            if(MessageBox.Show(guide,"Resmi lisans işlemi",MessageBoxButton.OKCancel,MessageBoxImage.Information)==MessageBoxResult.OK)
+                OfficialLicenseClient.Open(this);
+        }
+        catch(Exception) { MessageBox.Show("Lisans işlemi hazırlanamadı. Resmi istemciyi ve bağlantıyı kontrol et."); }
+        finally { if(!closed) BorrowAction.IsEnabled=ReturnAction.IsEnabled=true; }
     }
     private async void EngineCheck_Click(object sender, RoutedEventArgs e)
     {
