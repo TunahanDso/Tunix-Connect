@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$OutputDir, [string]$SevenZip)
+param([Parameter(Mandatory)][string]$OutputDir, [string]$SevenZip, [string]$VerifiedInstallerCopy)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($env:OS -ne 'Windows_NT') { throw 'Windows required.' }
@@ -17,6 +17,10 @@ try {
     Invoke-WebRequest -Uri $lock.url -OutFile $download -TimeoutSec 180
     if ((Get-FileHash $download -Algorithm SHA256).Hash -ne $lock.sha256) {
         throw 'Pinned upstream installer SHA-256 mismatch. No extraction or execution performed.'
+    }
+    if ($VerifiedInstallerCopy) {
+        if (Test-Path $VerifiedInstallerCopy) { throw 'Installer copy destination exists.' }
+        Copy-Item -LiteralPath $download -Destination $VerifiedInstallerCopy
     }
     $extract = Join-Path $work 'extract'
     & $SevenZip x '-y' "-o$extract" $download

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF><PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Tunix.Connect.Core/Tunix.Connect.Core.csproj"/>
+    <Compile Include="../Tunix.Connect.Desktop/IndependentVpnSession.cs" Link="Provider/IndependentVpnSession.cs"/>
+    <Compile Include="../Tunix.Connect.Desktop/ProviderConsole.cs" Link="Provider/ProviderConsole.cs"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(EngineStageDir)' != ''">
+    <EmbeddedResource Include="$(EngineStageDir)/engine-manifest.json" LogicalName="Tunix.Connect.Worker.EngineManifest.json"/>
+  </ItemGroup>
+</Project>

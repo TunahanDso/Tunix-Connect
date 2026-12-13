@@ -23,3 +23,10 @@ See [live validation](live-validation.md) for the separate controlled Windows/YT
 - [ ] Private console control, normal cancellation during authentication and tunnel operation, OS session shutdown and route restoration.
 - [ ] No password persisted or exposed in arguments/logs; username is process metadata.
 - [ ] Approved driver/privilege design and signed bundled distribution with license notices.
+
+## Worker release gate
+- [ ] Signed Worker and complete runtime protected from standard-user modification, including environment/loader attack review.
+- [ ] Explicit UAC and authorized fixed-profile launch; cancellation, logout and route restoration.
+- [ ] Separate credential-entry window only until authenticated IPC and safe one-window flow are implemented.
+- [ ] Actual upstream installed layout and offline validation on disposable Windows runner.
+Worker release is hard-disabled in source and not included in public installer. Offline smoke test does not prove administrator operation.

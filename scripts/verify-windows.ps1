@@ -45,6 +45,15 @@ try {
             if ($p.ExitCode -ne 0) { throw "Smoke test failed ($($p.ExitCode))." }
         } finally { $p.Dispose() }
     }
+    Check-Step 'Restricted VPN worker build' { Invoke-DotnetChecked @('build','src/Tunix.Connect.VpnWorker','-c','Release') }
+    Check-Step 'Worker offline fail-closed test' {
+        $exe = Join-Path $root 'src\Tunix.Connect.VpnWorker\bin\Release\net10.0-windows\Tunix.Connect.VpnWorker.exe'
+        $p = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru
+        try {
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Worker self-test timeout.' }
+            if ($p.ExitCode -ne 0) { throw "Worker self-test failed ($($p.ExitCode))." }
+        } finally { $p.Dispose() }
+    }
     $passed = $true
 }
 finally {

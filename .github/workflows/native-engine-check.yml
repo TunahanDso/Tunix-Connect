@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['vendor/openconnect-lock.json','scripts/prepare-vpn-engine.ps1','.github/workflows/native-engine-check.yml','src/Tunix.Connect.Core/EngineInventory.cs','src/Tunix.Connect.Desktop/BundledEngine.cs']
+    paths: ['vendor/openconnect-lock.json','scripts/prepare-vpn-engine.ps1','.github/workflows/native-engine-check.yml','src/Tunix.Connect.Core/EngineInventory.cs','src/Tunix.Connect.Desktop/BundledEngine.cs','src/Tunix.Connect.VpnWorker/**']
 permissions:
   contents: read
 jobs:
@@ -19,12 +19,34 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Verify and stage pinned upstream dependency
         shell: pwsh
-        run: ./scripts/prepare-vpn-engine.ps1 -OutputDir "${{ runner.temp }}/tunix-vpn-stage"
+        run: ./scripts/prepare-vpn-engine.ps1 -OutputDir "${{ runner.temp }}/tunix-vpn-stage" -VerifiedInstallerCopy "${{ runner.temp }}/openconnect-verified.exe"
       - name: Build embedded-inventory desktop
         shell: pwsh
         run: |
           dotnet build src/Tunix.Connect.Desktop -c Release "-p:EngineStageDir=${{ runner.temp }}/tunix-vpn-stage"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate upstream installation on disposable Windows runner
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:ProgramFiles 'OpenConnect'
+          if (Test-Path $dir) { throw 'Runner unexpectedly has an existing OpenConnect installation.' }
+          $installer = Join-Path $env:RUNNER_TEMP 'openconnect-verified.exe'
+          $lock = Get-Content vendor/openconnect-lock.json -Raw | ConvertFrom-Json
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $lock.sha256) { throw 'Installer changed.' }
+          # Disposable hosted runner only; this is not the user's installer path.
+          $p = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru
+          try {
+            if (-not $p.WaitForExit(120000)) { throw 'Upstream install timed out.' }
+            if ($p.ExitCode -ne 0) { throw "Upstream installer failed: $($p.ExitCode)" }
+          } finally { $p.Dispose() }
+          Get-ChildItem $dir -Force | Select-Object Name,Mode
+          dotnet build src/Tunix.Connect.VpnWorker -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $probe = Start-Process -FilePath 'src/Tunix.Connect.VpnWorker/bin/Release/net10.0-windows/Tunix.Connect.VpnWorker.exe' -ArgumentList ('--verify-installation "' + (Join-Path $env:RUNNER_TEMP 'tunix-vpn-stage\engine-manifest.json') + '"') -PassThru
+          try {
+            if (-not $probe.WaitForExit(60000)) { throw 'Installed inventory probe timed out.' }
+            if ($probe.ExitCode -ne 0) { throw 'Installed engine layout differs from the staged inventory.' }
+          } finally { $probe.Dispose() }
       - name: Upload inventory only (no third-party binary redistribution)
         uses: actions/upload-artifact@v4
         with:

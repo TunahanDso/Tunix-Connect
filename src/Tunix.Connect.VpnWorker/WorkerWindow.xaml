@@ -1,0 +1,17 @@
+<Window x:Class="Tunix.Connect.VpnWorker.WorkerWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Tunix VPN Worker · Development" Width="480" Height="490" MinWidth="360" MinHeight="390" WindowStartupLocation="CenterScreen" Background="#10151E" Foreground="#E8EDF5" FontFamily="Segoe UI" FontSize="14">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24">
+      <TextBlock Text="TUNIX VPN WORKER" FontSize="23" FontWeight="Bold"/>
+      <TextBlock Text="YTÜ · vpn.yildiz.edu.tr:443" Foreground="#AAB8CC" Margin="0,4,0,12"/>
+      <TextBlock x:Name="State" Text="Geliştirme sürümü: canlı bağlantı kapalı." Foreground="#FFD18A" TextWrapping="Wrap" Margin="0,0,0,16"/>
+      <CheckBox x:Name="Authorized" Content="YTÜ alternatif VPN istemcisine izin verdi." Foreground="#E8EDF5" Margin="0,0,0,12" IsEnabled="False"/>
+      <TextBlock Text="Üniversite kullanıcı adı"/>
+      <TextBox x:Name="Account" MaxLength="256" Margin="0,4,0,12" MinHeight="32" IsEnabled="False"/>
+      <TextBlock Text="Parola (saklanmaz)"/>
+      <PasswordBox x:Name="Secret" MaxLength="1024" Margin="0,4,0,12" MinHeight="32" IsEnabled="False"/>
+      <Button x:Name="Connect" Content="Bağlan" IsEnabled="False" Click="Connect_Click" MinHeight="38" Margin="0,4"/>
+      <Button x:Name="Disconnect" Content="Normal bağlantı kesme" IsEnabled="False" Click="Disconnect_Click" MinHeight="38" Margin="0,4"/>
+      <TextBlock Text="Sadece sabit YTÜ profili ve onaylı motor. Genel komut çalıştırma, şifre aktarımı veya otomatik yetki yükseltme yok." Foreground="#AAB8CC" TextWrapping="Wrap" Margin="0,12"/>
+    </StackPanel>
+  </ScrollViewer>
+</Window>
