@@ -24,8 +24,7 @@ public partial class MainWindow : Window
     private readonly NoticePolicy notices = new();
     private UiPreferences preferences = new();
     private bool preferencesLoaded;
-    private readonly IndependentVpnSession vpn = new();
-    private string? enginePath;
+    private readonly ElevatedVpnSession vpn = new();
     private bool vpnExitRequested, vpnPreparing, engineInstalling;
     private CancellationTokenSource? engineSetupCancellation;
 
@@ -45,12 +44,10 @@ public partial class MainWindow : Window
         LoadPreferences();
         if (BundledEngine.Available)
         {
-            EngineStatus.Text = BundledEngine.Present ? "OpenConnect 9.21 bulundu · bağlantı öncesi bütünlük doğrulanır." : "OpenConnect motoru henüz kurulmadı.";
+            EngineStatus.Text = File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")) ? "OpenConnect 9.21 bulundu · bağlantı öncesi bütünlük doğrulanır." : "OpenConnect motoru henüz kurulmadı.";
             EngineSetupButton.Visibility = Visibility.Visible;
             EngineCheck.Visibility = Visibility.Visible;
-            EngineBrowse.Visibility = Visibility.Collapsed;
-            EngineDigest.Visibility = Visibility.Collapsed;
-            DigestLabel.Visibility = Visibility.Collapsed;
+
         }
         try { tray = new TrayAgent(() => Post(ShowFromTray), () => Post(() => Refresh_Click(this, new RoutedEventArgs())), () => Post(ExitApplication)); }
         catch (Exception) { tray = null; }
@@ -94,8 +91,9 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             vpnExitRequested = true;
-            VpnState.Text = "Çıkmadan önce VPN normal şekilde durdurulmalı.";
-            if (vpn.Running) vpn.RequestStop();
+            VpnState.Text = "VPN penceresinde Ctrl+C ile oturumu normal kapat.";
+            ShowFromTray();
+            Navigation.SelectedIndex = 1;
             return;
         }
         if (allowExit || tray is null) return;
@@ -388,12 +386,14 @@ public partial class MainWindow : Window
         {
             EngineStatus.Text = "Kurulu dosyalar doğrulanıyor…";
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            await BundledEngine.VerifyAsync(deadline.Token);
-            EngineStatus.Text = "Motor bütünlüğü doğrulandı. Bu sonuç VPN oturumunu veya sürücü yetkisini doğrulamaz.";
+            await BundledEngine.VerifyInstalledAsync(deadline.Token);
+            ProtectedEnginePath.Verify(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe"));
+            EngineStatus.Text = "Motor ve kurulum yetkileri doğrulandı.";
         }
         catch (DirectoryNotFoundException) { EngineStatus.Text = "Motor bulunamadı. Önce VPN motorunu hazırla."; }
         catch (System.Security.Cryptography.CryptographicException) { EngineStatus.Text = "Motor dosyası değiştirilmiş. Bağlantı engellendi."; }
         catch (InvalidDataException) { EngineStatus.Text = "Kurulu dosya düzeni onaylı envantere uymuyor. Bağlantı engellendi."; }
+        catch (UnauthorizedAccessException) { EngineStatus.Text = "Motor dizininin yetkileri güvenli değil; bağlantı engellendi."; }
         catch (OperationCanceledException) { EngineStatus.Text = "Motor denetimi zaman aşımına uğradı."; }
         catch (Exception) { EngineStatus.Text = "Motor denetlenemedi; bağlantı doğrulanmadı."; }
         finally
@@ -429,7 +429,7 @@ public partial class MainWindow : Window
             if (result == 0)
             {
                 using var verificationDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                await BundledEngine.VerifyAsync(verificationDeadline.Token);
+                await BundledEngine.VerifyInstalledAsync(verificationDeadline.Token);
                 EngineStatus.Text = "OpenConnect motoru ve dosyaları doğrulandı.";
             }
             else EngineStatus.Text = $"Kurulum tamamlanmadı (kod {result}).";
@@ -444,67 +444,50 @@ public partial class MainWindow : Window
             if (!closed) { EngineSetupButton.IsEnabled = true; SetVpnBusy(false); }
         }
     }
-    private void SelectEngine_Click(object sender, RoutedEventArgs e)
-    {
-        if (vpn.Busy || vpnPreparing || engineInstalling) return;
-        var dialog = new OpenFileDialog { Filter = "OpenConnect|openconnect.exe", CheckFileExists = true,
-            Multiselect = false, Title = "Güvenilir OpenConnect Windows motorunu seç" };
-        if (dialog.ShowDialog(this) != true) return;
-        enginePath = dialog.FileName;
-        EngineStatus.Text = "Motor seçildi: " + Path.GetFileName(enginePath);
-    }
     private void SetVpnBusy(bool busy)
     {
         VpnConnect.IsEnabled = !busy && !engineInstalling;
         EngineSetupButton.IsEnabled = !busy && !engineInstalling;
         EngineCheck.IsEnabled = !busy && !engineInstalling;
-        EngineBrowse.IsEnabled = !busy;
-        EngineDigest.IsEnabled = !busy;
         AuthorizedVpn.IsEnabled = !busy;
-        VpnUser.IsEnabled = !busy;
-        VpnPassword.IsEnabled = !busy;
         VpnDisconnect.IsEnabled = busy && vpn.Running;
-        VpnConsole.IsEnabled = busy && vpn.Running;
+        HomeConnect.IsEnabled = !busy;
     }
+    private void HomeConnect_Click(object sender, RoutedEventArgs e) => Navigation.SelectedIndex = 1;
     private async void VpnConnect_Click(object sender, RoutedEventArgs e)
     {
         if (closed || suspended || vpn.Busy || vpnPreparing || engineInstalling) return;
-        if (BundledEngine.Available && !BundledEngine.Present)
+        if (!BundledEngine.Available || !File.Exists(Path.Combine(BundledEngine.InstalledDirectory,"openconnect.exe")))
         {
             VpnState.Text = "Önce VPN motorunu hazırla.";
             return;
         }
-        using var password = VpnPassword.SecurePassword;
-        if ((!BundledEngine.Available && (enginePath is null || EngineDigest.Text.Length != 64)) || AuthorizedVpn.IsChecked != true ||
-            string.IsNullOrWhiteSpace(VpnUser.Text) || password.Length == 0)
+        if (AuthorizedVpn.IsChecked != true) { VpnState.Text = "YTÜ alternatif istemci izni gerekli."; return; }
+        if (ElevatedVpnSession.OtherEngineRunning())
         {
-            VpnState.Text = "Motor, güvenilir özet, YTÜ izni ve kullanıcı bilgileri gerekli.";
+            VpnState.Text = "OpenConnect zaten çalışıyor. Mevcut oturumu kullan veya normal şekilde kapat.";
+            Invalidate();
             return;
         }
-        VpnPassword.Clear();
+        if (MessageBox.Show("Yalnızca doğrulanmış OpenConnect motoru yönetici izni isteyecek. Üniversite hesabını açılan motor penceresine gir. Sertifika uyarısını kabul etme. Tunix ve SOLIDWORKS normal kullanıcı olarak kalır.", "Tunix VPN", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         vpnPreparing = true;
         SetVpnBusy(true);
-        VpnState.Text = "Motor doğrulanıyor; bağlantı henüz kurulmadı.";
+        VpnState.Text = "Motor ve kurulum izinleri doğrulanıyor.";
         try
         {
-            var engine = BundledEngine.Available ? await BundledEngine.VerifyAsync(CancellationToken.None) : (Path: enginePath!, Digest: EngineDigest.Text.Trim());
-            if (vpnExitRequested || suspended) return;
-            vpnPreparing = false;
-            var code = await vpn.RunAsync(engine.Path, engine.Digest, true, VpnUser.Text.Trim(), password, () =>
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            var code = await vpn.RunAsync(true, () =>
             {
-                VpnState.Text = "Motor çalışıyor. Kimlik doğrulama ve ağ erişimi henüz doğrulanmadı.";
+                vpnPreparing = false;
+                VpnState.Text = "Motor penceresi açık. Girişini orada tamamla; ağ erişimi ayrıca ölçülür.";
                 SetVpnBusy(true);
                 Invalidate();
-                if (vpnExitRequested) vpn.RequestStop();
-            }, CancellationToken.None);
-            VpnState.Text = $"Motor durdu (kod {code}). Ağ ve lisans durumu yeniden ölçülecek.";
+            }, deadline.Token);
+            VpnState.Text = code is int result ? $"Motor kapandı (kod {result})." : "Motor artık çalışmıyor; çıkış kodu okunamadı.";
         }
-        catch (Win32Exception ex)
-        {
-            VpnState.Text = ex.NativeErrorCode == 740 ? "Motor yönetici yetkisi gerektiriyor. Tunix ana uygulaması yükseltilmez; ayrı yetkili bağlantı bileşeni gerekiyor." :
-                "Motor başlatılamadı. Güvenilir Windows dağıtımı ve sürücüyü kontrol et.";
-        }
-        catch (Exception) { VpnState.Text = "Bağlantı başlatılamadı. İzin, motor özeti ve giriş bilgilerini kontrol et."; }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { VpnState.Text = "Windows yönetici onayı iptal edildi."; }
+        catch (UnauthorizedAccessException) { VpnState.Text = "Motor dizini veya dosya yetkileri güvenli değil. Bağlantı engellendi."; }
+        catch (Exception) { VpnState.Text = "VPN başlatılamadı. Motor doğrulamasını ve Windows onayını kontrol et."; }
         finally
         {
             vpnPreparing = false;
@@ -518,14 +501,8 @@ public partial class MainWindow : Window
     }
     private void VpnDisconnect_Click(object sender, RoutedEventArgs e)
     {
-        if (!vpn.Running) return;
-        if (MessageBox.Show("SOLIDWORKS açıksa çalışmalarını kaydet. VPN bağlantısı kesilsin mi?", "VPN", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        VpnState.Text = vpn.RequestStop() ? "Normal kapatma sinyali gönderildi; motorun çıkışı bekleniyor." :
-            "Güvenli kapatma sinyali gönderilemedi. Motor penceresinden Ctrl+C ile normal kapatmayı dene.";
-    }
-    private void VpnConsole_Click(object sender, RoutedEventArgs e)
-    {
-        if (!vpn.ShowConsole()) VpnState.Text = "Motor konsolu gösterilemedi; güvenli kapanış için motorun tamamlanmasını bekle.";
+        VpnState.Text = "Çalışmalarını kaydet; OpenConnect penceresinde Ctrl+C ile normal çıkış yap.";
+        MessageBox.Show("SOLIDWORKS çalışmalarını kaydet. Açık OpenConnect penceresine geç ve Ctrl+C tuşlarına bas. Oturum kapanışı tamamlanana kadar pencereyi zorla kapatma.", "VPN bağlantısını kes", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void StartInstalled(string executable, string relativePath)

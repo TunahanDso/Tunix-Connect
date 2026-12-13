@@ -19,7 +19,9 @@ internal static class UiSmokeTest
             var navigation = window.FindName("Navigation") as TabControl
                 ?? throw new InvalidOperationException("Navigation missing.");
             Require(navigation.Items.Count == 4, "Four tabs required.");
-            Require(window.FindName("VpnPassword") is PasswordBox, "Masked VPN input required.");
+            Require(window.Width == 460 && window.Height == 630 && window.ResizeMode == ResizeMode.CanMinimize, "Compact non-maximized desktop required.");
+            Require(window.FindName("VpnPassword") is null, "Desktop must not collect elevated provider credentials.");
+            Require(window.FindName("HomeConnect") is Button, "Home connection action required.");
             Require(window.FindName("VpnDisconnect") is Button stop && !stop.IsEnabled, "No active provider initially.");
             var launch = window.FindName("Launch") as Button;
             Require(launch is not null && !launch.IsEnabled, "Unverified online launch must be disabled.");
@@ -27,7 +29,7 @@ internal static class UiSmokeTest
             {
                 ThemeManager.Apply(light);
                 Require(Application.Current.Resources["CanvasBrush"] is SolidColorBrush, "Theme resource missing.");
-                foreach (var size in new[] { new Size(390,420), new Size(600,720), new Size(900,800) })
+                foreach (var size in new[] { new Size(460,630), new Size(460,660), new Size(460,720) })
                 {
                     window.Width = size.Width;
                     window.Height = size.Height;

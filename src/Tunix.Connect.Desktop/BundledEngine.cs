@@ -18,6 +18,14 @@ internal static class BundledEngine
     }
     public static bool Present => File.Exists(Path.Combine(BundledDirectory, "openconnect.exe")) ||
         File.Exists(Path.Combine(InstalledDirectory, "openconnect.exe"));
+    public static async Task<(string Path, string Digest)> VerifyInstalledAsync(CancellationToken token)
+    {
+        using var stream = typeof(BundledEngine).Assembly.GetManifestResourceStream(Resource)
+            ?? throw new InvalidDataException("No embedded trusted engine inventory.");
+        if (!Directory.Exists(InstalledDirectory)) throw new DirectoryNotFoundException("Approved engine not installed.");
+        var digest = await EngineInventory.VerifyAsync(InstalledDirectory, stream, token, installedDistribution: true);
+        return (Path.Combine(InstalledDirectory, "openconnect.exe"), digest);
+    }
     public static async Task<(string Path, string Digest)> VerifyAsync(CancellationToken token)
     {
         using var stream = typeof(BundledEngine).Assembly.GetManifestResourceStream(Resource)

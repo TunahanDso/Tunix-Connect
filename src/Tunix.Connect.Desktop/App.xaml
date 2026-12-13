@@ -13,8 +13,8 @@
     <SolidColorBrush x:Key="BrandBrush" Color="#91B8FF"/>
     <SolidColorBrush x:Key="SignatureBrush" Color="#E7A5B9"/>
     <Style TargetType="Button">
-      <Setter Property="Padding" Value="16,11"/><Setter Property="Margin" Value="0,4"/>
-      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="0,4"/>
+      <Setter Property="MinHeight" Value="36"/>
       <Setter Property="Foreground" Value="{DynamicResource ActionTextBrush}"/>
       <Setter Property="Background" Value="{DynamicResource ActionBrush}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
@@ -37,15 +37,15 @@
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="14"/>
-      <Setter Property="Padding" Value="18"/>
-      <Setter Property="Margin" Value="0,0,0,12"/>
+      <Setter Property="Padding" Value="14"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
     </Style>
     <Style x:Key="PageHeading" TargetType="TextBlock"><Setter Property="FontSize" Value="23"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,10"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
     <Style x:Key="SecondaryText" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,4"/></Style>
     <Style TargetType="TabControl"><Setter Property="Background" Value="{DynamicResource CanvasBrush}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="0,10,0,0"/></Style>
     <Style TargetType="TabItem">
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-      <Setter Property="Padding" Value="12,10"/>
+      <Setter Property="Padding" Value="10,7"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
         <Border x:Name="TabBody" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent">
           <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center"/>

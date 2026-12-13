@@ -36,6 +36,22 @@ public static class VpnLaunchPlan
         return plan;
     }
 
+    // Live-tested YTU profile. UAC elevates only the protected, verified upstream engine.
+    // No credential arguments, redirects, shell script or certificate overrides.
+    public static async Task<ProcessStartInfo> CreateElevatedInteractiveAsync(string executable,
+        string trustedSha256, bool universityAuthorized, CancellationToken token)
+    {
+        var plan = await CreateAsync(executable, trustedSha256, universityAuthorized, token).ConfigureAwait(false);
+        plan.ArgumentList.Clear();
+        plan.ArgumentList.Add("--protocol=fortinet");
+        plan.ArgumentList.Add("--no-dtls");
+        plan.ArgumentList.Add("https://vpn.yildiz.edu.tr:443/");
+        plan.UseShellExecute = true;
+        plan.Verb = "runas";
+        plan.WindowStyle = ProcessWindowStyle.Normal;
+        return plan;
+    }
+
     // Basic password flow only. Additional interactive forms must fail closed.
     public static async Task<ProcessStartInfo> CreateDesktopAsync(string executable, string trustedSha256,
         bool universityAuthorized, string username, CancellationToken token)
