@@ -1,23 +1,68 @@
 name: Windows development package
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/package-windows.yml', 'installer/**', 'scripts/build-windows.ps1']
 permissions:
   contents: read
+concurrency:
+  group: windows-package-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   package:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Test and publish self-contained Windows build
+      - name: Locate trusted runner Inno Setup compiler
         shell: pwsh
-        run: ./scripts/build-windows.ps1 -SkipInstaller
-      - uses: actions/upload-artifact@v4
+        run: |
+          $candidates = @(
+            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
+          )
+          $compiler = $candidates | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
+          if (-not $compiler) {
+            Write-Warning 'Inno Setup is not preinstalled. Portable development output only.'
+            'INNO_COMPILER=' >> $env:GITHUB_ENV
+          } else {
+            $sig = Get-AuthenticodeSignature -FilePath $compiler
+            if ($sig.Status -ne 'Valid') { throw 'Inno Setup compiler signature not valid.' }
+            "INNO_COMPILER=$compiler" >> $env:GITHUB_ENV
+          }
+      - name: Test and publish Windows development package
+        shell: pwsh
+        run: |
+          if ($env:INNO_COMPILER) {
+            ./scripts/build-windows.ps1 -InnoCompiler $env:INNO_COMPILER
+          } else {
+            ./scripts/build-windows.ps1 -SkipInstaller
+          }
+      - name: Upload portable development build
+        uses: actions/upload-artifact@v4
         with:
           name: tunix-connect-unsigned-development-win-x64
           path: artifacts/win-x64/*/publish/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
+      - name: Upload installer if built
+        uses: actions/upload-artifact@v4
+        with:
+          name: tunix-connect-unsigned-development-setup
+          path: artifacts/win-x64/*/setup/*
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-verification
+          path: artifacts/verification/
+          if-no-files-found: warn
+          retention-days: 14

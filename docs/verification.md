@@ -12,3 +12,6 @@ The script runs all core tests, synthetic DPAPI tests, lab and verifier builds, 
 CI invokes the same script and attempts to retain evidence when the runner starts. Packaging requires it to pass. Actual university VPN and borrowing tests must be performed on an authorized device; no secrets needed in GitHub or chat. Keep official VPN until independent replacement is validated. No end-user release is authorized by this commit.
 
 Repository owner made repository public on 2026-12-13. A retry of run 8 entered the runner and checkout stage. This is not yet evidence of a successful build. Fixed a PowerShell function naming collision with dotnet.exe. Hosted runner transcripts may be public; never add personal credentials or local reports to the repository.
+
+## First passing Windows CI
+Run 49114764733, commit fdf44b359ce7bd452ead5f2726eb4546fea04455: .NET 10.0.405; core and DPAPI checks passed, VPN lab and update verifier built with zero errors/warnings, desktop built with zero errors and WFO0003 DPI warning, offline WPF smoke test completed successfully. Evidence artifact 16676058159. This does not establish live VPN, actual checkout, borrowing, GUI appearance or installer functionality.

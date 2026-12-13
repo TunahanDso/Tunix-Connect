@@ -1,6 +1,6 @@
 # Release gates
 
-- [ ] Windows x64 build and automated tests pass.
+- [x] Windows x64 build and automated tests pass for commit fdf44b3 (run 49114764733; one DPI warning). Revalidate subsequent commits.
 - [ ] Verify YTÜ authorization for alternate VPN client and supported auth/MFA flow.
 - [ ] Test successful VPN connection and actual Standard license checkout on authorized device.
 - [ ] Verify wrong password, expired session, Wi-Fi change, sleep/resume, failed server port, network outage and recovery without credential loops.
@@ -10,7 +10,7 @@
 - [ ] Signed installer, uninstall and upgrade/rollback tested.
 - [ ] Keep FortiClient until independent client passes all applicable gates.
 
-No end-user release until verified. The foundation's tests are authored but not yet run.
+No end-user release until verified. The first automated Windows verification passed for the commit cited above; remaining manual/release gates remain open.
 
 ## v0.9 evidence
 The previous seven push runs were reported failed by GitHub; latest job returned no steps and its log was unavailable. This is not a compiler diagnostic and does not prove a quota issue. Local Windows verification is an alternative. No checkbox above has been marked passed. See verification.md. Do not upload local transcripts without review (build logs can include local file paths).
