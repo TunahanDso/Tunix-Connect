@@ -4,6 +4,7 @@ using System.IO;
 using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Tunix.Connect.Core;
@@ -26,7 +27,8 @@ public partial class MainWindow : Window
     private bool preferencesLoaded;
     private readonly ElevatedVpnSession vpn = new();
     private bool vpnExitRequested, vpnPreparing, engineInstalling;
-    private CancellationTokenSource? engineSetupCancellation, vpnLaunchCancellation;
+    private CancellationTokenSource? engineSetupCancellation, vpnLaunchCancellation, smartCancellation;
+    private bool smartBusy;
 
     public MainWindow()
     {
@@ -81,6 +83,16 @@ public partial class MainWindow : Window
     public void AllowExit() => allowExit = true;
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (smartBusy && (allowExit || tray is null))
+        {
+            e.Cancel = true;
+            smartCancellation?.Cancel();
+            engineSetupCancellation?.Cancel();
+            if (vpnPreparing) vpnLaunchCancellation?.Cancel();
+            FlowStatus.Text = "Hazırlık iptal ediliyor. Açık resmi pencereleri normal şekilde kapat.";
+            ShowFromTray();
+            return;
+        }
         if (engineInstalling && (allowExit || tray is null))
         {
             e.Cancel = true;
@@ -176,7 +188,7 @@ public partial class MainWindow : Window
         policy.Invalidate(suspended);
         timer.Stop();
         ready = false;
-        Launch.IsEnabled = false;
+        Launch.IsEnabled = !smartBusy && !suspended;
         pending = !suspended;
         activeCheck?.Cancel();
         Status.Text = suspended ? "Uyku modu" : "Bağlantı yeniden değerlendiriliyor";
@@ -209,7 +221,7 @@ public partial class MainWindow : Window
         timer.Stop();
         pending = false;
         ready = false;
-        Launch.IsEnabled = false;
+        Launch.IsEnabled = !smartBusy && !suspended;
         var generation = policy.Generation;
         bool measurementObserved = false;
         using var check = new CancellationTokenSource();
@@ -264,7 +276,7 @@ public partial class MainWindow : Window
             activeCheck = null;
             if (!closed && !suspended)
             {
-                Launch.IsEnabled = ready && !pending;
+                Launch.IsEnabled = !smartBusy && !suspended;
                 Schedule(pending ? TimeSpan.FromSeconds(1) : policy.Current.NextCheck);
             }
         }
@@ -305,22 +317,179 @@ public partial class MainWindow : Window
         Invalidate();
         if (activeCheck is null) await RefreshAsync();
     }
+    // One explicit action owns the preparation sequence. Monitoring never starts a VPN.
     private async void Launch_Click(object sender, RoutedEventArgs e)
     {
-        if (closed || suspended || activeCheck is not null) return;
-        if (!await RefreshAsync() || !ready || closed || suspended) return;
-        // Reachable university ports are not proof that CAD will use the university.
-        // Never silently launch the online workflow against a mixed or unknown source.
-        RefreshLicenseSource();
-        var evidence = LicenseSourceInspector.Inspect();
-        if (!LicenseSourceEvidence.HasOnlyUniversityEvidence(evidence.Sources))
+        if (closed || suspended || smartBusy || engineInstalling || vpnPreparing) return;
+        if (CadRunning()) { FlowStatus.Text = "SOLIDWORKS zaten açık."; return; }
+        smartBusy = true;
+        using var cancellation = new CancellationTokenSource();
+        smartCancellation = cancellation;
+        SetSmartBusy(true);
+        var token = cancellation.Token;
+        try
         {
-            LicenseGuide.Text = "YTÜ kaynağı kesin değil. Resmi istemcide Server List ve License Usage bölümlerini doğrula.";
-            Navigation.SelectedIndex = 2;
-            return;
+            FlowStatus.Text = "Lisans ve bağlantı denetleniyor…";
+            RefreshLicenseSource();
+            BorrowReminder? reminder = null;
+            try { reminder = borrowStore.Read(); } catch (Exception) { }
+            bool reportedBorrow = reminder?.Evaluate(Today) is BorrowReminderState.Reported or BorrowReminderState.DueSoon;
+            if (reportedBorrow && LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceInspector.Inspect().Sources))
+            {
+                var choice = MessageBox.Show(this,
+                    $"Bildirilen iade tarihi: {reminder!.ReturnDate:dd.MM.yyyy}. Resmi istemcide YTÜ ödünç lisansın hâlâ geçerliyse VPN açmadan çalışabilirsin. Çevrimdışı başlat? Hayır: çevrimiçi hazırlık.",
+                    "Ödünç lisans", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                if (choice == MessageBoxResult.Cancel) { FlowStatus.Text = "İşlem iptal edildi."; return; }
+                if (choice == MessageBoxResult.Yes)
+                {
+                    token.ThrowIfCancellationRequested();
+                    FlowStatus.Text = "VPN açılmadan SOLIDWORKS başlatılıyor. Lisansı SOLIDWORKS doğrular.";
+                    StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
+                    return;
+                }
+            }
+            if (!await EnsureSmartNetworkAsync(token)) return;
+            token.ThrowIfCancellationRequested();
+            if (CadRunning()) { FlowStatus.Text = "SOLIDWORKS zaten açık."; return; }
+            RefreshLicenseSource();
+            if (!LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceInspector.Inspect().Sources))
+            {
+                FlowStatus.Text = "YTÜ lisans kaynağını resmi istemcide doğrula.";
+                if (MessageBox.Show(this,
+                    "Resmi istemcide Server List bölümünde 25734@10.250.255.10 adresini doğrula veya YTÜ'nün izin verdiği şekilde ekle. Diğer kaynakları kendiliğinden silme. License Usage ekranında YTÜ sunucusunu kontrol et.",
+                    "İlk lisans kurulumu", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+                OfficialLicenseClient.Open(this);
+                if (MessageBox.Show(this, "Resmi istemcide yapılandırmayı tamamlayıp kaydet. İşlemi bitirdiğinde Tamam'a bas; Tunix tekrar denetleyecek.",
+                    "Lisans kaynağını doğrula", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+                RefreshLicenseSource();
+                if (!LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceInspector.Inspect().Sources))
+                {
+                    FlowStatus.Text = "YTÜ kaynağı henüz tek ve kesin değil. Ayarları kontrol edip tekrar başla.";
+                    return;
+                }
+            }
+            token.ThrowIfCancellationRequested();
+            if (!reportedBorrow)
+            {
+                var borrowChoice = MessageBox.Show(this,
+                    "YTÜ izin veriyorsa resmi lisansı ödünç alarak daha sonra VPN'siz çalışabilirsin. Şimdi ödünç alma ekranı açılsın mı? Hayır: çevrimiçi çalış.",
+                    "İlk çalışma", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                if (borrowChoice == MessageBoxResult.Cancel) { FlowStatus.Text = "İşlem iptal edildi."; return; }
+                if (borrowChoice == MessageBoxResult.Yes)
+                {
+                    if (CadRunning()) { FlowStatus.Text = "Ödünç alma için SOLIDWORKS'ü normal kapat."; return; }
+                    FlowStatus.Text = "Resmi ödünç alma işlemi bekleniyor.";
+                    OfficialLicenseClient.Open(this);
+                    if (!ConfirmSmartBorrow())
+                    {
+                        FlowStatus.Text = "Ödünç alma doğrulanmadı; mevcut lisansa dokunulmadı.";
+                        if (MessageBox.Show(this, "Ödünç alma tamamlanmadı. Çevrimiçi çalışmaya devam edilsin mi?",
+                            "Çalışmaya devam", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    }
+                }
+            }
+            token.ThrowIfCancellationRequested();
+            // Recheck immediately before the online launch; no optimistic success.
+            FlowStatus.Text = "Son bağlantı ve lisans kaynağı kontrolü…";
+            var health = await monitor.CheckAsync(token);
+            if (!health.NetworkReady || !LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceInspector.Inspect().Sources))
+            {
+                FlowStatus.Text = "Bağlantı veya lisans kaynağı değişti. Yeniden başla.";
+                return;
+            }
+            if (CadRunning()) { FlowStatus.Text = "SOLIDWORKS zaten açık."; return; }
+            FlowStatus.Text = "SOLIDWORKS başlatılıyor. Gerçek lisans alımını SOLIDWORKS doğrular.";
+            StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
         }
-        if (CadRunning()) { MessageBox.Show("SOLIDWORKS zaten çalışıyor."); return; }
-        StartInstalled("SLDWORKS.exe", "SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe");
+        catch (OperationCanceledException) { FlowStatus.Text = "Hazırlık iptal edildi veya bağlantı zaman aşımına uğradı."; }
+        catch (Exception) { FlowStatus.Text = "Hazırlık tamamlanamadı. Durum özetini ve gelişmiş ayarları kontrol et."; }
+        finally
+        {
+            smartCancellation = null;
+            smartBusy = false;
+            if (!closed) { SetSmartBusy(false); RefreshLicenseSource(); RenderBorrowReminder(); Invalidate(); }
+        }
+    }
+    private void SetSmartBusy(bool busy)
+    {
+        Launch.IsEnabled = !busy && !suspended;
+        Launch.Content = busy ? "Hazırlanıyor…" : "Çalışmaya başla";
+        // Maintenance actions cannot race the guided workflow.
+        for (int i = 1; i < Navigation.Items.Count; i++)
+            if (Navigation.Items[i] is TabItem tab) tab.IsEnabled = !busy;
+    }
+    private async Task<bool> EnsureSmartNetworkAsync(CancellationToken token)
+    {
+        FlowStatus.Text = "YTÜ lisans ağı kontrol ediliyor…";
+        if ((await monitor.CheckAsync(token)).NetworkReady) return true;
+        if (AuthorizedVpn.IsChecked != true)
+        {
+            if (MessageBox.Show(this, "YTÜ alternatif VPN istemcisi kullanımına izin verdi mi? Yalnızca gerçekten izin varsa Evet'i seç.",
+                "VPN yetkisi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            { FlowStatus.Text = "YTÜ VPN izni doğrulanmadı."; return false; }
+            AuthorizedVpn.IsChecked = true;
+        }
+        if (!BundledEngine.Available) { FlowStatus.Text = "Onaylı motor envanteri yok. Doğru kurulum paketini kullan."; return false; }
+        if (!File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")))
+        {
+            FlowStatus.Text = "İlk kullanım: doğrulanmış VPN motoru hazırlanıyor…";
+            await PrepareEngineAsync();
+            token.ThrowIfCancellationRequested();
+            if (!File.Exists(Path.Combine(BundledEngine.InstalledDirectory, "openconnect.exe")))
+            { FlowStatus.Text = "Motor kurulumu tamamlanmadı."; return false; }
+        }
+        if (!vpn.Busy && !vpnPreparing && !ElevatedVpnSession.OtherEngineRunning())
+        {
+            FlowStatus.Text = "Windows onayı ve üniversite girişi bekleniyor…";
+            _ = ConnectEngineAsync();
+        }
+        else FlowStatus.Text = "Mevcut VPN oturumu denetleniyor…";
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromMinutes(2));
+        while (true)
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            if ((await monitor.CheckAsync(deadline.Token)).NetworkReady)
+            { FlowStatus.Text = "YTÜ lisans ağı erişilebilir."; return true; }
+            if (!vpn.Busy && !vpnPreparing && !ElevatedVpnSession.OtherEngineRunning())
+            { FlowStatus.Text = "VPN oturumu kurulmadı. Motor durumunu kontrol et."; return false; }
+            await Task.Delay(1500, deadline.Token);
+        }
+    }
+    private bool ConfirmSmartBorrow()
+    {
+        var dialog = new Window
+        {
+            Owner = this, Title = "Ödünç lisans doğrulaması", Width = 365, Height = 310,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false
+        };
+        dialog.SetResourceReference(BackgroundProperty, "CanvasBrush");
+        dialog.SetResourceReference(ForegroundProperty, "TextBrush");
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock { Text = "Resmi License Borrowing ekranında YTÜ ürününü ve Borrow işlemini kontrol et. Ürün Borrowed product licenses listesinde görünüyorsa gerçek iade tarihini aşağıya gir. Bu işlem yalnızca hatırlatıcı kaydeder.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,12) });
+        var picker = new DatePicker { DisplayDateStart = DateTime.Today, DisplayDateEnd = DateTime.Today.AddDays(30), MinHeight = 34 };
+        panel.Children.Add(picker);
+        var save = new Button { Content = "Ödünç aldığımı doğrula ve devam et", IsDefault = true };
+        var cancel = new Button { Content = "Tamamlanmadı", IsCancel = true };
+        save.Click += (_, _) =>
+        {
+            if (picker.SelectedDate is not DateTime date) { MessageBox.Show(dialog, "Resmi ekrandaki tarihi seç."); return; }
+            try
+            {
+                if (!LicenseSourceEvidence.HasOnlyUniversityEvidence(LicenseSourceInspector.Inspect().Sources))
+                { MessageBox.Show(dialog, "YTÜ lisans kaynağı doğrulanmadı."); return; }
+                borrowStore.Save(BorrowReminder.Create(DateOnly.FromDateTime(date), Today));
+                BorrowDate.SelectedDate = date;
+                RenderBorrowReminder();
+                dialog.DialogResult = true;
+            }
+            catch (Exception) { MessageBox.Show(dialog, "İade tarihi kaydedilemedi."); }
+        };
+        panel.Children.Add(save);
+        panel.Children.Add(cancel);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true;
     }
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
     private void BorrowTimerTick(object? sender, EventArgs e) => RenderBorrowReminder();
@@ -518,7 +687,8 @@ public partial class MainWindow : Window
             }
         }
     }
-    private async void EngineSetup_Click(object sender, RoutedEventArgs e)
+    private async void EngineSetup_Click(object sender, RoutedEventArgs e) => await PrepareEngineAsync();
+    private async Task PrepareEngineAsync()
     {
         if (!BundledEngine.Available || vpn.Busy || vpnPreparing || engineInstalling || closed) return;
         if (ElevatedVpnSession.OtherEngineRunning())
@@ -569,10 +739,10 @@ public partial class MainWindow : Window
         EngineCheck.IsEnabled = !busy && !engineInstalling;
         AuthorizedVpn.IsEnabled = !busy;
         VpnDisconnect.IsEnabled = busy && vpn.Busy && !vpnPreparing;
-        HomeConnect.IsEnabled = !busy;
+        Launch.IsEnabled = !smartBusy && !suspended;
     }
-    private void HomeConnect_Click(object sender, RoutedEventArgs e) => Navigation.SelectedIndex = 1;
-    private async void VpnConnect_Click(object sender, RoutedEventArgs e)
+    private async void VpnConnect_Click(object sender, RoutedEventArgs e) => await ConnectEngineAsync();
+    private async Task ConnectEngineAsync()
     {
         if (closed || suspended || vpn.Busy || vpnPreparing || engineInstalling) return;
         if (!BundledEngine.Available || !File.Exists(Path.Combine(BundledEngine.InstalledDirectory,"openconnect.exe")))
