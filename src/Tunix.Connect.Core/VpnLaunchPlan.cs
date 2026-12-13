@@ -57,6 +57,20 @@ public static class VpnLaunchPlan
         return plan;
     }
 
+    // Restricted Worker profile: match the observed working HTTPS-only university
+    // connection. Never initiate a fresh login automatically after disconnection.
+    public static async Task<ProcessStartInfo> CreateWorkerAsync(string executable, string trustedSha256,
+        bool universityAuthorized, string username, CancellationToken token)
+    {
+        if (!IsRememberableUsername(username)) throw new ArgumentException("Invalid account identifier.");
+        var plan = await CreateDesktopAsync(executable, trustedSha256, universityAuthorized, username, token);
+        plan.ArgumentList.Remove($"--reconnect-timeout={ReconnectTimeoutSeconds}");
+        plan.ArgumentList.Insert(plan.ArgumentList.Count - 1, "--no-dtls");
+        // Do not inherit user-controlled OpenConnect configuration via its working
+        // directory. Broader native loader/environment review is still a release gate.
+        return plan;
+    }
+
     // Basic password flow only. Additional interactive forms must fail closed.
     public static async Task<ProcessStartInfo> CreateDesktopAsync(string executable, string trustedSha256,
         bool universityAuthorized, string username, CancellationToken token)
