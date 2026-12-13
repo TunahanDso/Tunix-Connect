@@ -1,6 +1,7 @@
 using System.IO;
 using System.Security.Principal;
 using Tunix.Connect.Core;
+using Tunix.Connect.Desktop;
 
 namespace Tunix.Connect.VpnWorker;
 
@@ -31,12 +32,12 @@ internal static class WorkerPolicy
         if (!string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppContext.BaseDirectory)),
                            WorkerDirectory, StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("Unexpected worker installation.");
-        foreach (var path in new[] {ProgramFiles, Path.GetDirectoryName(WorkerDirectory)!, WorkerDirectory, EngineDirectory})
-            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new UnauthorizedAccessException("Unexpected redirect in protected path.");
+        ProtectedEnginePath.VerifyProtectedTree(WorkerDirectory);
+        ProtectedEnginePath.VerifyProtectedTree(EngineDirectory);
         using var manifest = typeof(WorkerPolicy).Assembly.GetManifestResourceStream("Tunix.Connect.Worker.EngineManifest.json")
             ?? throw new InvalidDataException("Missing approved engine inventory.");
         var digest = await EngineInventory.VerifyAsync(EngineDirectory, manifest, token, installedDistribution: true);
+        ProtectedEnginePath.VerifyProtectedTree(EngineDirectory);
         return (Path.Combine(EngineDirectory, "openconnect.exe"), digest);
     }
 }
