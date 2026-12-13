@@ -233,6 +233,7 @@ Require(DailyStartPolicy.Choose(dailyReminder,dailyToday.AddDays(10),LicenseSour
 Require(DailyStartPolicy.Choose(dailyReminder,dailyToday.AddDays(11),LicenseSourceKind.University,true)==BorrowStartChoice.Online,"Expired reminder cannot choose offline");
 Require(DailyStartPolicy.Choose(dailyReminder,dailyToday,LicenseSourceKind.University|LicenseSourceKind.Local,true)==BorrowStartChoice.Online,"Mixed source cannot choose offline");
 Require(DailyStartPolicy.Choose(null,dailyToday,LicenseSourceKind.University,true)==BorrowStartChoice.Online,"No reported loan");
+Require(DailyStartPolicy.Choose(dailyReminder,dailyToday,LicenseSourceKind.University,true,retryOnline:true)==BorrowStartChoice.Online,"Explicit retry does not repeat offline preference");
 Console.WriteLine("All core checks passed.");
 sealed class FakeProbe : IPortProbe
 {
