@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$InnoCompiler, [switch]$SkipInstaller, [switch]$LocalEngine)
+param([string]$InnoCompiler, [switch]$SkipInstaller, [switch]$LocalEngine, [switch]$ApprovedInventory)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -21,10 +21,11 @@ try {
     $setup = Join-Path $out 'setup'
     New-Item -ItemType Directory -Path $publish,$setup -Force | Out-Null
     $engineArgs = @()
-    if ($LocalEngine) {
+    if ($LocalEngine -or $ApprovedInventory) {
         $stage = Join-Path $out 'vpn-stage'
         & (Join-Path $root 'scripts\prepare-vpn-engine.ps1') -OutputDir $stage
         $engineArgs = @("-p:EngineStageDir=$stage")
+        if (-not $LocalEngine) { $engineArgs += "-p:EmbedInventoryOnly=true" }
     }
     Invoke-Checked 'dotnet' (@('publish','src/Tunix.Connect.Desktop/Tunix.Connect.Desktop.csproj','-c','Release','-r','win-x64','--self-contained','true','-p:PublishTrimmed=false','-p:PublishSingleFile=false','-o',$publish) + $engineArgs)
     if (-not (Test-Path (Join-Path $publish 'Tunix.Connect.Desktop.exe'))) { throw 'Missing executable.' }

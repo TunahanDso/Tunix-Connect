@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/package-windows.yml', 'installer/**', 'scripts/build-windows.ps1', 'src/**', 'Directory.Build.props']
+    paths: ['.github/workflows/package-windows.yml', 'installer/**', 'scripts/build-windows.ps1', 'src/**', 'Directory.Build.props', 'vendor/**', 'scripts/prepare-vpn-engine.ps1']
 permissions:
   contents: read
 concurrency:
@@ -40,10 +40,14 @@ jobs:
         shell: pwsh
         run: |
           if ($env:INNO_COMPILER) {
-            ./scripts/build-windows.ps1 -InnoCompiler $env:INNO_COMPILER
+            ./scripts/build-windows.ps1 -InnoCompiler $env:INNO_COMPILER -ApprovedInventory
           } else {
-            ./scripts/build-windows.ps1 -SkipInstaller
+            ./scripts/build-windows.ps1 -SkipInstaller -ApprovedInventory
           }
+      - name: Ensure no third-party payload is redistributed
+        shell: pwsh
+        run: |
+          if (Get-ChildItem artifacts/win-x64/*/publish/vpn-engine -ErrorAction SilentlyContinue) { throw 'Unexpected native engine payload.' }
       - name: Upload portable development build
         uses: actions/upload-artifact@v4
         with:

@@ -6,7 +6,7 @@ namespace Tunix.Connect.Core;
 public sealed record EngineManifest(string Version, Dictionary<string,string> Files);
 public static class EngineInventory
 {
-    public static async Task<string> VerifyAsync(string directory, Stream trustedManifest, CancellationToken token)
+    public static async Task<string> VerifyAsync(string directory, Stream trustedManifest, CancellationToken token, bool installedDistribution = false)
     {
         var manifest = await JsonSerializer.DeserializeAsync<EngineManifest>(trustedManifest, cancellationToken: token)
             ?? throw new InvalidDataException("Missing engine manifest.");
@@ -19,12 +19,16 @@ public static class EngineInventory
             Directory.EnumerateDirectories(directory).Any())
             throw new InvalidDataException("Unexpected engine directory.");
         var actual = Directory.EnumerateFiles(directory).ToArray();
-        if (actual.Length != expected.Count) throw new InvalidDataException("Unexpected engine payload.");
+        if (!installedDistribution && actual.Length != expected.Count) throw new InvalidDataException("Unexpected engine payload.");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in actual)
         {
             token.ThrowIfCancellationRequested();
             var name = Path.GetFileName(path);
-            if (!expected.TryGetValue(name, out var digest) || digest is null || digest.Length != 64 ||
+            if (installedDistribution && !expected.ContainsKey(name) &&
+                (string.Equals(name, "Uninstall OpenConnect.exe", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(name, "OpenConnect.url", StringComparison.OrdinalIgnoreCase))) continue;
+            if (!seen.Add(name) || !expected.TryGetValue(name, out var digest) || digest is null || digest.Length != 64 ||
                 !digest.All(Uri.IsHexDigit) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidDataException("Unexpected engine file.");
             await using var stream = File.OpenRead(path);
@@ -32,6 +36,7 @@ public static class EngineInventory
             if (!CryptographicOperations.FixedTimeEquals(hash, Convert.FromHexString(digest)))
                 throw new CryptographicException("Engine file changed.");
         }
+        if (seen.Count != expected.Count) throw new InvalidDataException("Installed engine files missing.");
         return expected["openconnect.exe"];
     }
 }

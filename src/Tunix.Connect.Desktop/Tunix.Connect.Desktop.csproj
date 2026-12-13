@@ -3,6 +3,6 @@
   <ItemGroup><ProjectReference Include="../Tunix.Connect.Core/Tunix.Connect.Core.csproj" /></ItemGroup>
   <ItemGroup Condition="'$(EngineStageDir)' != ''">
     <EmbeddedResource Include="$(EngineStageDir)/engine-manifest.json" LogicalName="Tunix.Connect.ApprovedEngine.json"/>
-    <Content Include="$(EngineStageDir)/engine/*" Link="vpn-engine/%(Filename)%(Extension)" CopyToPublishDirectory="Always" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Condition="'$(EmbedInventoryOnly)' != 'true'" Include="$(EngineStageDir)/engine/*" Link="vpn-engine/%(Filename)%(Extension)" CopyToPublishDirectory="Always" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

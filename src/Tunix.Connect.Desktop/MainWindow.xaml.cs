@@ -26,7 +26,8 @@ public partial class MainWindow : Window
     private bool preferencesLoaded;
     private readonly IndependentVpnSession vpn = new();
     private string? enginePath;
-    private bool vpnExitRequested, vpnPreparing;
+    private bool vpnExitRequested, vpnPreparing, engineInstalling;
+    private CancellationTokenSource? engineSetupCancellation;
 
     public MainWindow()
     {
@@ -44,7 +45,8 @@ public partial class MainWindow : Window
         LoadPreferences();
         if (BundledEngine.Available)
         {
-            EngineStatus.Text = "Paket içi OpenConnect 9.21 · bağlantı öncesi bütünlük doğrulanır.";
+            EngineStatus.Text = BundledEngine.Present ? "OpenConnect 9.21 bulundu · bağlantı öncesi bütünlük doğrulanır." : "OpenConnect motoru henüz kurulmadı.";
+            EngineSetupButton.Visibility = Visibility.Visible;
             EngineBrowse.Visibility = Visibility.Collapsed;
             EngineDigest.Visibility = Visibility.Collapsed;
             DigestLabel.Visibility = Visibility.Collapsed;
@@ -79,6 +81,14 @@ public partial class MainWindow : Window
     public void AllowExit() => allowExit = true;
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (engineInstalling && (allowExit || tray is null))
+        {
+            e.Cancel = true;
+            engineSetupCancellation?.Cancel();
+            VpnState.Text = "Motor kurulumu sürüyor; yükleyiciyi normal şekilde kapat.";
+            ShowFromTray();
+            return;
+        }
         if ((vpn.Busy || vpnPreparing) && (allowExit || tray is null))
         {
             e.Cancel = true;
@@ -368,6 +378,43 @@ public partial class MainWindow : Window
         if (MessageBox.Show("SOLIDWORKS lisansı kullanımdaysa ödünç alma/iade yapılamaz. Çalışmalarını kaydedip programı kapat; yetkili üniversite ağına bağlan. License Borrowing sekmesinden Borrow veya Return işlemini tamamla. Resmi ekrandaki iade tarihini burada hatırlatıcı olarak kaydedebilirsin. YTÜ izinleri geçerlidir.", "Resmi lisans işlemi", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         StartInstalled("swlmwiz.exe", "SOLIDWORKS Corp/SOLIDWORKS/setup/i386/swlmwiz.exe");
     }
+    private async void EngineSetup_Click(object sender, RoutedEventArgs e)
+    {
+        if (!BundledEngine.Available || vpn.Busy || vpnPreparing || engineInstalling || closed) return;
+        if (AuthorizedVpn.IsChecked != true)
+        {
+            EngineStatus.Text = "Önce üniversitenin alternatif istemci iznini doğrula.";
+            return;
+        }
+        if (MessageBox.Show("OpenConnect 9.21 resmi yükleyicisi indirilecek ve SHA-256 doğrulanacak. Mevcut bir OpenConnect kurulumu varsa değişebilir. CAD ve diğer VPN oturumlarını önce normal şekilde kapat. Devam edilsin mi?", "VPN motoru", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        engineInstalling = true;
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+        engineSetupCancellation = cancellation;
+        EngineSetupButton.IsEnabled = false;
+        SetVpnBusy(true);
+        EngineStatus.Text = "Resmi motor indiriliyor ve doğrulanıyor…";
+        try
+        {
+            int result = await EngineSetup.InstallAsync(() => MessageBox.Show(
+                "İndirilen dosya sabit SHA-256 ile eşleşti. Resmi kurulum penceresi açılacak; Windows güvenlik uyarılarını atlama. Varsayılan Program Files/OpenConnect konumunu kullan.",
+                "Doğrulanmış indirme", MessageBoxButton.OKCancel, MessageBoxImage.Information) == MessageBoxResult.OK, cancellation.Token);
+            if (result == 0)
+            {
+                await BundledEngine.VerifyAsync(CancellationToken.None);
+                EngineStatus.Text = "OpenConnect motoru ve dosyaları doğrulandı.";
+            }
+            else EngineStatus.Text = $"Kurulum tamamlanmadı (kod {result}).";
+        }
+        catch (OperationCanceledException) { EngineStatus.Text = "Motor indirme işlemi iptal edildi veya zaman aşımı oluştu."; }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { EngineStatus.Text = "Windows kurulum onayı iptal edildi."; }
+        catch (Exception) { EngineStatus.Text = "Motor kurulumu veya bütünlük denetimi başarısız. Güvenlik kontrolleri atlanmadı."; }
+        finally
+        {
+            engineInstalling = false;
+            engineSetupCancellation = null;
+            if (!closed) { EngineSetupButton.IsEnabled = true; SetVpnBusy(false); }
+        }
+    }
     private void SelectEngine_Click(object sender, RoutedEventArgs e)
     {
         if (vpn.Busy) return;
@@ -379,7 +426,8 @@ public partial class MainWindow : Window
     }
     private void SetVpnBusy(bool busy)
     {
-        VpnConnect.IsEnabled = !busy;
+        VpnConnect.IsEnabled = !busy && !engineInstalling;
+        EngineSetupButton.IsEnabled = !busy && !engineInstalling;
         EngineBrowse.IsEnabled = !busy;
         EngineDigest.IsEnabled = !busy;
         AuthorizedVpn.IsEnabled = !busy;
@@ -390,7 +438,12 @@ public partial class MainWindow : Window
     }
     private async void VpnConnect_Click(object sender, RoutedEventArgs e)
     {
-        if (closed || suspended || vpn.Busy || vpnPreparing) return;
+        if (closed || suspended || vpn.Busy || vpnPreparing || engineInstalling) return;
+        if (BundledEngine.Available && !BundledEngine.Present)
+        {
+            VpnState.Text = "Önce VPN motorunu hazırla.";
+            return;
+        }
         using var password = VpnPassword.SecurePassword;
         if ((!BundledEngine.Available && (enginePath is null || EngineDigest.Text.Length != 64)) || AuthorizedVpn.IsChecked != true ||
             string.IsNullOrWhiteSpace(VpnUser.Text) || password.Length == 0)
@@ -417,7 +470,7 @@ public partial class MainWindow : Window
         }
         catch (Win32Exception ex)
         {
-            VpnState.Text = ex.NativeErrorCode == 740 ? "Motor yönetici yetkisi gerektiriyor. Bu sürüm otomatik yetki yükseltmez." :
+            VpnState.Text = ex.NativeErrorCode == 740 ? "Motor yönetici yetkisi gerektiriyor. Tunix ana uygulaması yükseltilmez; ayrı yetkili bağlantı bileşeni gerekiyor." :
                 "Motor başlatılamadı. Güvenilir Windows dağıtımı ve sürücüyü kontrol et.";
         }
         catch (Exception) { VpnState.Text = "Bağlantı başlatılamadı. İzin, motor özeti ve giriş bilgilerini kontrol et."; }

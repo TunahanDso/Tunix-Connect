@@ -153,6 +153,17 @@ try
     var manifestBytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EngineManifest("9.21",inventory));
     using (var manifestStream = new MemoryStream(manifestBytes))
         Require(await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None) == inventory["openconnect.exe"], "Full payload verified");
+    await File.WriteAllTextAsync(Path.Combine(engineDir,"Uninstall OpenConnect.exe"),"never executed");
+    using (var manifestStream = new MemoryStream(manifestBytes))
+        Require(await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None,true) == inventory["openconnect.exe"], "Installed layout with upstream uninstaller");
+    await File.WriteAllTextAsync(Path.Combine(engineDir,"unknown.dll"),"not approved");
+    using (var manifestStream = new MemoryStream(manifestBytes))
+    {
+        try { await EngineInventory.VerifyAsync(engineDir,manifestStream,CancellationToken.None,true); throw new Exception("Unapproved library accepted"); }
+        catch (InvalidDataException) { }
+    }
+    File.Delete(Path.Combine(engineDir,"unknown.dll"));
+    File.Delete(Path.Combine(engineDir,"Uninstall OpenConnect.exe"));
     await File.WriteAllTextAsync(Path.Combine(engineDir,"wintun.dll"),"tampered");
     using (var manifestStream = new MemoryStream(manifestBytes))
     {

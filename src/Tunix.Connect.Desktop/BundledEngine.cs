@@ -6,6 +6,8 @@ namespace Tunix.Connect.Desktop;
 internal static class BundledEngine
 {
     private const string Resource = "Tunix.Connect.ApprovedEngine.json";
+    internal static string InstalledDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OpenConnect");
+    private static string BundledDirectory => Path.Combine(AppContext.BaseDirectory, "vpn-engine");
     public static bool Available
     {
         get
@@ -14,12 +16,16 @@ internal static class BundledEngine
             return stream is not null;
         }
     }
+    public static bool Present => File.Exists(Path.Combine(BundledDirectory, "openconnect.exe")) ||
+        File.Exists(Path.Combine(InstalledDirectory, "openconnect.exe"));
     public static async Task<(string Path, string Digest)> VerifyAsync(CancellationToken token)
     {
         using var stream = typeof(BundledEngine).Assembly.GetManifestResourceStream(Resource)
             ?? throw new InvalidDataException("No embedded trusted engine inventory.");
-        var directory = Path.Combine(AppContext.BaseDirectory, "vpn-engine");
-        var digest = await EngineInventory.VerifyAsync(directory, stream, token);
+        bool bundled = Directory.Exists(BundledDirectory);
+        var directory = bundled ? BundledDirectory : InstalledDirectory;
+        if (!Directory.Exists(directory)) throw new DirectoryNotFoundException("Approved engine not installed.");
+        var digest = await EngineInventory.VerifyAsync(directory, stream, token, installedDistribution: !bundled);
         return (Path.Combine(directory, "openconnect.exe"), digest);
     }
 }
