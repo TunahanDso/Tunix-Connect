@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Windows;
@@ -18,7 +19,9 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer borrowTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly BorrowReminderStore borrowStore = new();
     private CancellationTokenSource? activeCheck;
-    private bool started, closed, suspended, pending, ready;
+    private bool started, closed, suspended, pending, ready, allowExit, hideNoticeShown;
+    private TrayAgent? tray;
+    private readonly NoticePolicy notices = new();
 
     public MainWindow()
     {
@@ -27,11 +30,14 @@ public partial class MainWindow : Window
         borrowTimer.Tick += BorrowTimerTick;
         Loaded += OnLoaded;
         Closed += OnClosed;
+        Closing += OnClosing;
     }
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (started || closed) return;
         started = true;
+        try { tray = new TrayAgent(() => Post(ShowFromTray), () => Post(() => Refresh_Click(this, new RoutedEventArgs())), () => Post(ExitApplication)); }
+        catch (Exception) { tray = null; }
         LoadBorrowReminder();
         borrowTimer.Start();
         NetworkChange.NetworkAddressChanged += AddressChanged;
@@ -39,18 +45,53 @@ public partial class MainWindow : Window
         SystemEvents.PowerModeChanged += PowerChanged;
         Invalidate();
     }
+    public void AllowExit() => allowExit = true;
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (allowExit || tray is null) return;
+        e.Cancel = true;
+        HideToTray();
+    }
+    private void HideToTray()
+    {
+        if (tray is null) { WindowState = WindowState.Minimized; return; }
+        Hide();
+        if (!hideNoticeShown)
+        {
+            hideNoticeShown = true;
+            tray.Notify("Tunix Connect", "Bağlantı takibi sistem tepsisinde devam ediyor.");
+        }
+    }
+    private void ShowFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+    private void ExitApplication()
+    {
+        allowExit = true;
+        Close();
+    }
+    private void HideToTray_Click(object sender, RoutedEventArgs e) => HideToTray();
+    private void Exit_Click(object sender, RoutedEventArgs e) => ExitApplication();
     private void OnClosed(object? sender, EventArgs e)
     {
         closed = true;
+        tray?.Dispose();
+        tray = null;
         timer.Stop();
         timer.Tick -= TimerTick;
         borrowTimer.Stop();
         borrowTimer.Tick -= BorrowTimerTick;
         activeCheck?.Cancel();
-        if (!started) return;
-        NetworkChange.NetworkAddressChanged -= AddressChanged;
-        NetworkChange.NetworkAvailabilityChanged -= AvailabilityChanged;
-        SystemEvents.PowerModeChanged -= PowerChanged;
+        if (started)
+        {
+            NetworkChange.NetworkAddressChanged -= AddressChanged;
+            NetworkChange.NetworkAvailabilityChanged -= AvailabilityChanged;
+            SystemEvents.PowerModeChanged -= PowerChanged;
+        }
+        Application.Current.Shutdown();
     }
     private void Post(Action action)
     {
@@ -74,6 +115,7 @@ public partial class MainWindow : Window
         pending = !suspended;
         activeCheck?.Cancel();
         Status.Text = suspended ? "Uyku modu" : "Bağlantı yeniden değerlendiriliyor";
+        tray?.SetStatus(suspended ? "Tunix Connect · Uyku modu" : "Tunix Connect · Kontrol ediliyor");
         Status.Foreground = new SolidColorBrush(Color.FromRgb(170,184,204));
         Detail.Text = suspended ? "Uyandıktan sonra otomatik kontrol yapılacak." : "Önceki ölçümler artık geçerli değil.";
         Manager.Text = "Ana lisans portu (25734): —";
@@ -135,6 +177,7 @@ public partial class MainWindow : Window
             // Do not carry forward a previous successful reading.
             ready = false;
             Status.Text = "Ölçüm tamamlanamadı";
+            tray?.SetStatus("Tunix Connect · Ölçüm tamamlanamadı");
             Detail.Text = "Ağ durumu doğrulanamadı; yeniden kontrol edilecek.";
             Manager.Text = "Ana lisans portu (25734): —";
             Vendor.Text = "İkinci lisans portu (25735): —";
@@ -164,6 +207,12 @@ public partial class MainWindow : Window
         Vendor.Text = $"İkinci lisans portu (25735): {Describe(health.Vendor)}";
         Checked.Text = $"Son kontrol: {health.CheckedAt.LocalDateTime:HH:mm:ss}";
         var state = policy.Current;
+        tray?.SetStatus(health.NetworkReady ? "Tunix Connect · Ağ hazır" : "Tunix Connect · Ağ erişimi eksik");
+        var notice = notices.ObserveNetwork(health.NetworkReady, state.SaveWarning);
+        if (notice == NetworkNotice.Outage)
+            tray?.Notify("Lisans ağına erişim kesildi", "SOLIDWORKS açıksa çalışmalarını mümkünse kaydet. Bağlantı yeniden ölçülüyor.", true);
+        else if (notice == NetworkNotice.Restored)
+            tray?.Notify("Ağ erişimi geri geldi", "Lisans portları yeniden erişilebilir. Gerçek lisans durumunu SOLIDWORKS doğrular.");
         Recovery.Text = state.Phase switch
         {
             RecoveryPhase.Healthy => "Otomatik izleme aktif · 15 saniye",
@@ -213,6 +262,8 @@ public partial class MainWindow : Window
             var reminder = borrowStore.Read();
             var status = reminder?.Evaluate(Today) ?? BorrowReminderState.None;
             var date = reminder?.ReturnDate.ToString("dd.MM.yyyy");
+            if (notices.ShouldNotifyBorrow(reminder, Today))
+                tray?.Notify("Lisans iade tarihi hatırlatıcısı", $"Bildirilen tarih: {date}. Resmi lisans durumunu kontrol et.", true);
             BorrowStatus.Text = status switch
             {
                 BorrowReminderState.None => "Kayıtlı iade tarihi yok.",

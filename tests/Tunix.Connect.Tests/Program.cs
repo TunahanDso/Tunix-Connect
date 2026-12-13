@@ -74,7 +74,19 @@ try { BorrowReminder.Create(today.AddDays(31), today); throw new Exception("Over
 catch (ArgumentOutOfRangeException) { }
 try { BorrowReminder.Create(today.AddDays(-1), today); throw new Exception("Past reminder accepted"); }
 catch (ArgumentOutOfRangeException) { }
-Console.WriteLine("All foundation, diagnostic, recovery and borrowing reminder checks passed.");
+var notices = new NoticePolicy();
+Require(notices.ObserveNetwork(false, false) == NetworkNotice.None, "First failure quiet");
+Require(notices.ObserveNetwork(false, true) == NetworkNotice.Outage, "Outage notification");
+Require(notices.ObserveNetwork(false, true) == NetworkNotice.None, "Outage deduplication");
+Require(notices.ObserveNetwork(true, false) == NetworkNotice.Restored, "Recovery notification");
+Require(notices.ObserveNetwork(true, false) == NetworkNotice.None, "Recovery deduplication");
+Require(!notices.ShouldNotifyBorrow(reminder, today), "Not due yet");
+Require(notices.ShouldNotifyBorrow(reminder, today.AddDays(3)), "Due notification");
+Require(!notices.ShouldNotifyBorrow(reminder, today.AddDays(3)), "Same-day deduplication");
+Require(notices.ShouldNotifyBorrow(reminder, today.AddDays(4)), "Next day reminder");
+Require(notices.ShouldNotifyBorrow(reminder, today.AddDays(6)), "Expired reminder");
+Require(!notices.ShouldNotifyBorrow(null, today.AddDays(6)), "Cleared reminder");
+Console.WriteLine("All core checks passed.");
 sealed class FakeProbe : IPortProbe
 {
     public Task<PortResult> CheckAsync(IPAddress address, int port, CancellationToken cancellationToken) => Task.FromResult(new PortResult(port, Reachability.Reachable, TimeSpan.Zero));

@@ -23,3 +23,4 @@ jobs:
       - run: dotnet build src/Tunix.Connect.Desktop/Tunix.Connect.Desktop.csproj -c Release
       - run: dotnet build src/Tunix.Connect.VpnLab/Tunix.Connect.VpnLab.csproj -c Release
       - run: dotnet run --project tests/Tunix.Connect.Tests -c Release
+      - run: dotnet run --project tests/Tunix.Connect.Security.Tests -c Release

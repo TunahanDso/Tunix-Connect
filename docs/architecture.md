@@ -21,3 +21,6 @@ References:
 
 ## v0.4 borrowing
 The official client performs borrowing and returning. Local date-only reminders are not license records and are never consulted as authorization. Offline launch is an explicit user action that invokes the normal SOLIDWORKS executable, which performs its own licensing. No license cache, registry licensing state or server protocol is changed. Expiry warnings are shown in the open application only.
+
+## v0.5 interactive background agent and security
+The existing WPF monitor remains alive when hidden in the tray. No elevation, service registration or automatic startup. A per-session mutex prevents duplicates. Explicit exit stops probes and removes the icon. In-process notice deduplication limits each outage and each reminder day; OS notification delivery is not guaranteed. A standalone Windows CurrentUser DPAPI primitive is tested with synthetic secrets only and is not linked to the desktop credential flow. No credential persistence or automatic authentication yet. A privileged service is deferred until an authorized VPN provider requires it.
