@@ -38,17 +38,29 @@ jobs:
           set -euo pipefail
           gh run download 49144176384 --repo "$GH_REPO" -n tunix-connect-unsigned-development-setup -D setup
           gh run download 49144176384 --repo "$GH_REPO" -n tunix-connect-unsigned-development-win-x64 -D portable
-          test -f setup/Tunix-Connect-1.0.0-win-x64-setup.exe
-          test -f setup/SHA256-UNSIGNED-BUILD.txt
-          test -f portable/Tunix.Connect.Desktop.exe
-          test ! -d portable/vpn-engine
-          test -z "$(find portable -iname '*VpnWorker*' -print -quit)"
-          expected="$(awk 'NR==1{print $1}' setup/SHA256-UNSIGNED-BUILD.txt | tr '[:upper:]' '[:lower:]')"
-          actual="$(sha256sum setup/Tunix-Connect-1.0.0-win-x64-setup.exe | cut -d' ' -f1)"
+          resolve_package_root() {
+            local archive="$1" entry="$2"
+            local -a matches
+            mapfile -d '' -t matches < <(find "$archive" -type f -name "$entry" -print0)
+            if [[ ${#matches[@]} -ne 1 ]]; then
+              printf 'Expected exactly one %s in %s; found %s.\n' "$entry" "$archive" "${#matches[@]}" >&2
+              return 1
+            fi
+            dirname -- "${matches[0]}"
+          }
+          setup_root="$(resolve_package_root setup Tunix-Connect-1.0.0-win-x64-setup.exe)"
+          portable_root="$(resolve_package_root portable Tunix.Connect.Desktop.exe)"
+          installer="$setup_root/Tunix-Connect-1.0.0-win-x64-setup.exe"
+          installer_hash="$setup_root/SHA256-UNSIGNED-BUILD.txt"
+          test -f "$installer_hash"
+          test -z "$(find portable \( -iname vpn-engine -o -iname '*VpnWorker*' \) -print -quit)"
+          expected="$(awk 'NR==1{print $1}' "$installer_hash" | tr '[:upper:]' '[:lower:]')"
+          actual="$(sha256sum "$installer" | cut -d' ' -f1)"
           test "$expected" = "$actual"
+          printf 'Validated exact installer and portable package roots: %s and %s.\n' "$setup_root" "$portable_root"
           mkdir assets
-          cp setup/Tunix-Connect-1.0.0-win-x64-setup.exe assets/Tunix-Connect-1.0.0-rc.1-win-x64-setup.exe
-          (cd portable && zip -q -r ../assets/Tunix-Connect-1.0.0-rc.1-win-x64-portable.zip .)
+          cp "$installer" assets/Tunix-Connect-1.0.0-rc.1-win-x64-setup.exe
+          (cd "$portable_root" && zip -q -r "$GITHUB_WORKSPACE"/assets/Tunix-Connect-1.0.0-rc.1-win-x64-portable.zip .)
           (cd assets && sha256sum *.exe *.zip > SHA256SUMS.txt)
       - name: Publish explicitly unsigned prerelease
         shell: bash
